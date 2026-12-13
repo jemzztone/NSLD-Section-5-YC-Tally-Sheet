@@ -379,4 +379,41 @@ describe('general tally sheet (team events vs local churches)', () => {
       [2, 'Church North', 10],
     ]);
   });
+
+  it('supports one-by-one contestant submission, locks submitted contestants, and completes sheet on last contestant', async () => {
+    const { comp, codes } = await setupCompetition(admin, {
+      name: 'BlindJudging', judges: 1, criteria: [{ name: 'A', maxScore: 50 }, { name: 'B', maxScore: 50 }],
+      contestants: ['First', 'Second'], formula: 'J1',
+    });
+    const j = await judgeAgent(codes[1]);
+    const sheet = (await j.get('/api/judge/sheet').expect(200)).body;
+    expect(sheet.submittedContestantIds).toEqual([]);
+    const [ct1, ct2] = sheet.contestants;
+    const [cr1, cr2] = sheet.criteria;
+
+    // Incomplete contestant cannot be submitted
+    await j.put('/api/judge/scores').send({ entries: [{ contestantId: ct1.id, criterionId: cr1.id, value: 40 }] }).expect(200);
+    await j.post(`/api/judge/contestants/${ct1.id}/submit`).send({}).expect(409);
+
+    // Complete ct1 and submit
+    await j.put('/api/judge/scores').send({ entries: [{ contestantId: ct1.id, criterionId: cr2.id, value: 45 }] }).expect(200);
+    const after1 = (await j.post(`/api/judge/contestants/${ct1.id}/submit`).send({}).expect(200)).body;
+    expect(after1.submittedContestantIds).toEqual([ct1.id]);
+    expect(after1.judge.submitted).toBe(false);
+
+    // Editing locked ct1 is rejected
+    await j.put('/api/judge/scores').send({ entries: [{ contestantId: ct1.id, criterionId: cr1.id, value: 10 }] }).expect(409);
+
+    // Complete ct2 and submit -> automatically marks judge's full sheet submitted
+    await j.put('/api/judge/scores').send({
+      entries: [
+        { contestantId: ct2.id, criterionId: cr1.id, value: 30 },
+        { contestantId: ct2.id, criterionId: cr2.id, value: 35 },
+      ],
+    }).expect(200);
+    const after2 = (await j.post(`/api/judge/contestants/${ct2.id}/submit`).send({}).expect(200)).body;
+    expect(after2.judge.submitted).toBe(true);
+    const tally = (await admin.get(`/api/competitions/${comp.id}/tally`).expect(200)).body;
+    expect(tally.rows.map((r) => [r.name, r.displayScore])).toEqual([['First', 85], ['Second', 65]]);
+  });
 });

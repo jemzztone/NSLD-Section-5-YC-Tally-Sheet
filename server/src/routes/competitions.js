@@ -292,6 +292,7 @@ router.post('/:id/judges/:judgeId/return', async (req, res) => {
       'UPDATE judges SET submitted_at = NULL WHERE id = $1 AND competition_id = $2 AND submitted_at IS NOT NULL RETURNING judge_number', [jid, id],
     );
     if (!r.rowCount) throw conflict('This judge has not submitted a sheet');
+    await db.query('DELETE FROM judge_contestant_submissions WHERE judge_id = $1', [jid]);
     await audit(db, { competitionId: id, actor: actorOf(req), action: 'sheet.returned', details: { judge: r.rows[0].judge_number } });
   });
   await respondFull(res, { query }, S.idParam(req.params.id));

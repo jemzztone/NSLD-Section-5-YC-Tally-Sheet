@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { CheckCircle2, Save, Send, ClipboardList } from 'lucide-react';
+import { CheckCircle2, Save, ArrowRight, Send, ClipboardList, Lock } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { ConfirmModal } from '../components/ConfirmModal.jsx';
@@ -12,6 +12,7 @@ export function JudgeSheetPage() {
   const [values, setValues] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [justSubmitted, setJustSubmitted] = useState(null);
   const [saveState, setSaveState] = useState('idle'); // idle | saving | saved | error
   const [savedAt, setSavedAt] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -54,10 +55,19 @@ export function JudgeSheetPage() {
 
   useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
 
+  const submittedSet = new Set(sheet?.submittedContestantIds || []);
+  const totalContestants = sheet?.contestants.length || 0;
+  const submittedCount = sheet ? sheet.contestants.filter((c) => submittedSet.has(c.id)).length : 0;
+  const currentIndex = sheet ? sheet.contestants.findIndex((c) => !submittedSet.has(c.id)) : -1;
+  const current = currentIndex >= 0 ? sheet.contestants[currentIndex] : null;
+  const isLast = currentIndex === totalContestants - 1;
+  const entryLabel = sheet?.competition.entryType === 'group' ? 'Group / Team' : 'Contestant';
+
   const onCellChange = (contestantId, criterion, raw) => {
     const key = cellKey(contestantId, criterion.id);
     setValues((prev) => ({ ...prev, [key]: raw }));
     setError(null);
+    setJustSubmitted(null);
 
     const trimmed = raw.trim();
     if (trimmed === '') {
@@ -68,7 +78,7 @@ export function JudgeSheetPage() {
       pendingRef.current.set(key, { contestantId, criterionId: criterion.id, value: n });
     }
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(flush, 600);
+    timerRef.current = setTimeout(flush, 500);
   };
 
   const isCellInvalid = (ctId, cr) => {
@@ -78,37 +88,34 @@ export function JudgeSheetPage() {
     return !Number.isFinite(n) || n < 0 || n > cr.maxScore;
   };
 
-  const rowTotal = (ctId) => {
-    if (!sheet) return 0;
-    let sum = 0;
+  let currentFilled = 0;
+  let currentInvalid = 0;
+  let currentTotal = 0;
+  let maxTotal = 0;
+  if (sheet && current) {
     for (const cr of sheet.criteria) {
-      const n = Number((values[cellKey(ctId, cr.id)] ?? '').trim());
-      if (Number.isFinite(n) && (values[cellKey(ctId, cr.id)] ?? '').trim() !== '') sum += n;
-    }
-    return sum;
-  };
-
-  const totalCells = sheet ? sheet.contestants.length * sheet.criteria.length : 0;
-  let filledCells = 0;
-  let invalidCells = 0;
-  if (sheet) {
-    for (const ct of sheet.contestants) {
-      for (const cr of sheet.criteria) {
-        const raw = (values[cellKey(ct.id, cr.id)] ?? '').trim();
-        if (raw !== '') filledCells++;
-        if (isCellInvalid(ct.id, cr)) invalidCells++;
+      maxTotal += Number(cr.maxScore);
+      const raw = (values[cellKey(current.id, cr.id)] ?? '').trim();
+      if (raw !== '') {
+        currentFilled++;
+        const n = Number(raw);
+        if (Number.isFinite(n)) currentTotal += n;
       }
+      if (isCellInvalid(current.id, cr)) currentInvalid++;
     }
   }
 
-  const handleSubmit = async () => {
+  const handleSubmitCurrent = async () => {
+    if (!current) return;
     setSubmitting(true);
     setError(null);
     try {
       await flush();
-      const updated = await api.post('/judge/submit', {});
+      const updated = await api.post(`/judge/contestants/${current.id}/submit`, {});
+      setJustSubmitted(current.name);
       setSheet(updated);
       setConfirmOpen(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
       setError(e.message || 'Submission failed');
       setConfirmOpen(false);
@@ -118,215 +125,176 @@ export function JudgeSheetPage() {
   };
 
   const readOnly = sheet?.judge.submitted || sheet?.competition.status !== 'open';
+  const progressPct = totalContestants > 0 ? Math.round((submittedCount / totalContestants) * 100) : 0;
 
   return (
-    <Layout>
+    <Layout narrow>
       {loading ? (
         <div className="card empty-state"><span className="spinner" /></div>
       ) : !sheet ? (
         <Alert type="error">{error || 'Unable to load score sheet.'}</Alert>
       ) : (
         <div className="stack">
+          {/* Competition & Progress Header */}
           <div className="card">
-            <div className="row-between">
-              <div>
-                <div className="subtle">
-                  Judge {sheet.judge.number}{sheet.judge.name ? ` · ${sheet.judge.name}` : ''}
-                  {sheet.competition.category ? ` · ${sheet.competition.category}` : ''}
-                </div>
-                <h1 style={{ marginTop: 2 }}>{sheet.competition.name}</h1>
-                {sheet.competition.description && <p className="muted" style={{ marginBottom: 0 }}>{sheet.competition.description}</p>}
-              </div>
-
-              <div className="row">
-                {!readOnly && (
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={flush} disabled={saveState === 'saving'}>
-                    <Save size={15} />
-                    {saveState === 'saving' ? 'Saving…' : 'Save Draft'}
-                  </button>
-                )}
-                {!readOnly && (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={invalidCells > 0 || filledCells < totalCells || totalCells === 0}
-                    onClick={() => setConfirmOpen(true)}
-                  >
-                    <Send size={15} />
-                    Submit Score Sheet
-                  </button>
-                )}
-              </div>
+            <div className="subtle">
+              Judge {sheet.judge.number}{sheet.judge.name ? ` · ${sheet.judge.name}` : ''}
+              {sheet.competition.category ? ` · ${sheet.competition.category}` : ''}
             </div>
+            <h1 style={{ marginTop: 2, marginBottom: 4 }}>{sheet.competition.name}</h1>
+            {sheet.competition.description && <p className="muted" style={{ marginBottom: 10 }}>{sheet.competition.description}</p>}
 
-            <div className="row-between subtle" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-              <span>Progress: <strong>{filledCells}</strong> of <strong>{totalCells}</strong> scores entered</span>
-              <span>
-                {sheet.judge.submitted
-                  ? `Submitted ${new Date(sheet.judge.submittedAt).toLocaleString()}`
-                  : saveState === 'saving'
-                    ? 'Saving draft…'
-                    : savedAt
-                      ? `Draft saved at ${new Date(savedAt).toLocaleTimeString()}`
-                      : 'Scores auto-save as you type'}
-              </span>
+            <div style={{ marginTop: 10 }}>
+              <div className="row-between subtle" style={{ marginBottom: 6 }}>
+                <span>
+                  Progress: <strong>{submittedCount}</strong> of <strong>{totalContestants}</strong> {entryLabel.toLowerCase()}s submitted
+                </span>
+                <span>{progressPct}%</span>
+              </div>
+              <div style={{ height: 8, background: 'var(--surface-muted)', borderRadius: 999, overflow: 'hidden' }}>
+                <div style={{ width: `${progressPct}%`, height: '100%', background: 'var(--accent)', transition: 'width 0.25s' }} />
+              </div>
             </div>
           </div>
 
-          {sheet.judge.submitted && (
-            <Alert type="success" title="Score sheet submitted">
-              Your scores have been recorded and locked. Contact the administrator if you need the sheet returned for revision.
-            </Alert>
-          )}
-
-          {!sheet.judge.submitted && sheet.competition.status !== 'open' && (
-            <Alert type="warning" title="Judging is closed">
-              This competition is no longer open for score entry.
+          {justSubmitted && !sheet.judge.submitted && (
+            <Alert type="success">
+              Scores for <strong>{justSubmitted}</strong> have been submitted and locked. Now scoring the next {entryLabel.toLowerCase()}.
             </Alert>
           )}
 
           {error && <Alert type="error">{error}</Alert>}
-          {invalidCells > 0 && (
-            <Alert type="error">
-              {invalidCells} score{invalidCells === 1 ? '' : 's'} exceed the allowed range. Check highlighted fields.
-            </Alert>
-          )}
 
-          {/* Criteria guide */}
-          {sheet.criteria.some((c) => c.description) && (
-            <div className="card card-compact">
-              <div className="subtle" style={{ fontWeight: 600, marginBottom: 6 }}>Judging Criteria</div>
-              <div className="grid-2" style={{ gap: 8 }}>
-                {sheet.criteria.map((c) => (
-                  <div key={c.id} style={{ fontSize: 13 }}>
-                    <strong>{c.code} – {c.name}</strong> (max {c.maxScore}{c.weight !== null ? `, ${c.weight}%` : ''})
-                    {c.description && <div className="subtle">{c.description}</div>}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {sheet.contestants.length === 0 ? (
+          {/* Completed State */}
+          {sheet.judge.submitted || (!current && totalContestants > 0) ? (
             <div className="card empty-state">
-              <ClipboardList size={30} />
-              <h3>No contestants listed</h3>
+              <CheckCircle2 size={38} style={{ color: 'var(--success)' }} />
+              <h2>All {entryLabel}s Submitted</h2>
+              <p className="muted" style={{ maxWidth: 380, margin: '0 auto 8px' }}>
+                Thank you, Judge {sheet.judge.number}. All {totalContestants} {entryLabel.toLowerCase()} scores have been recorded and locked for official tallying.
+              </p>
+              {sheet.judge.submittedAt && (
+                <div className="subtle">Completed {new Date(sheet.judge.submittedAt).toLocaleString()}</div>
+              )}
+            </div>
+          ) : sheet.competition.status !== 'open' ? (
+            <Alert type="warning" title="Judging is closed">
+              This competition is not currently open for score entry.
+            </Alert>
+          ) : !current ? (
+            <div className="card empty-state">
+              <ClipboardList size={32} />
+              <h3>No {entryLabel.toLowerCase()}s listed</h3>
             </div>
           ) : (
-            <>
-              {/* Desktop table */}
-              <div className="table-wrap desktop-only">
-                <table>
-                  <thead>
-                    <tr>
-                      <th style={{ width: 44 }}>#</th>
-                      <th>{sheet.competition.entryType === 'group' ? 'Group / Team' : 'Contestant'}</th>
-                      {sheet.criteria.map((cr) => (
-                        <th key={cr.id} className="num">
-                          <div>{cr.name}</div>
-                          <div style={{ fontWeight: 400, textTransform: 'none' }}>
-                            {cr.code} · max {cr.maxScore}{cr.weight !== null ? ` (${cr.weight}%)` : ''}
-                          </div>
-                        </th>
-                      ))}
-                      <th className="num">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sheet.contestants.map((ct, idx) => (
-                      <tr key={ct.id}>
-                        <td className="subtle">{idx + 1}</td>
-                        <td>
-                          <div style={{ fontWeight: 500 }}>{ct.name}</div>
-                          {ct.affiliation && <div className="subtle">{ct.affiliation}</div>}
-                        </td>
-                        {sheet.criteria.map((cr) => {
-                          const key = cellKey(ct.id, cr.id);
-                          const invalid = isCellInvalid(ct.id, cr);
-                          return (
-                            <td key={cr.id} className="num">
-                              <input
-                                type="number"
-                                step="any"
-                                min="0"
-                                max={cr.maxScore}
-                                disabled={readOnly}
-                                className={`input input-score${invalid ? ' invalid' : ''}`}
-                                aria-label={`${ct.name} – ${cr.name} (max ${cr.maxScore})`}
-                                value={values[key] ?? ''}
-                                onChange={(e) => onCellChange(ct.id, cr, e.target.value)}
-                              />
-                            </td>
-                          );
-                        })}
-                        <td className="num mono" style={{ fontWeight: 600 }}>
-                          {Number(rowTotal(ct.id).toFixed(2))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile cards */}
-              <div className="stack mobile-only">
-                {sheet.contestants.map((ct, idx) => (
-                  <div key={ct.id} className="card card-compact">
-                    <div className="row-between" style={{ marginBottom: 10 }}>
-                      <div>
-                        <span className="subtle">#{idx + 1} </span>
-                        <strong>{ct.name}</strong>
-                        {ct.affiliation && <div className="subtle">{ct.affiliation}</div>}
-                      </div>
-                      <span className="badge badge-draft mono">Total: {Number(rowTotal(ct.id).toFixed(2))}</span>
-                    </div>
-                    <div className="stack-sm">
-                      {sheet.criteria.map((cr) => {
-                        const key = cellKey(ct.id, cr.id);
-                        const invalid = isCellInvalid(ct.id, cr);
-                        return (
-                          <div key={cr.id} className="row-between">
-                            <div>
-                              <div style={{ fontWeight: 500, fontSize: 14 }}>{cr.name}</div>
-                              <div className="subtle">0 – {cr.maxScore}{cr.weight !== null ? ` (${cr.weight}%)` : ''}</div>
-                            </div>
-                            <input
-                              type="number"
-                              inputMode="decimal"
-                              step="any"
-                              min="0"
-                              max={cr.maxScore}
-                              disabled={readOnly}
-                              className={`input input-score${invalid ? ' invalid' : ''}`}
-                              aria-label={`${ct.name} – ${cr.name}`}
-                              value={values[key] ?? ''}
-                              onChange={(e) => onCellChange(ct.id, cr, e.target.value)}
-                            />
-                          </div>
-                        );
-                      })}
-                    </div>
+            /* Single Active Contestant Card (Blind, One-by-One) */
+            <div className="card stack">
+              <div className="row-between" style={{ paddingBottom: 12, borderBottom: '1px solid var(--border)' }}>
+                <div>
+                  <span className="badge badge-open" style={{ marginBottom: 6 }}>
+                    {entryLabel} {currentIndex + 1} of {totalContestants}
+                  </span>
+                  <h2 style={{ fontSize: '1.35rem', margin: 0 }}>{current.name}</h2>
+                  {current.affiliation && <div className="muted" style={{ fontSize: 14 }}>{current.affiliation}</div>}
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div className="subtle">Subtotal</div>
+                  <div className="mono" style={{ fontSize: 20, fontWeight: 700, color: 'var(--accent)' }}>
+                    {Number(currentTotal.toFixed(2))}
+                    <span className="subtle" style={{ fontWeight: 400 }}> / {Number(maxTotal.toFixed(2))}</span>
                   </div>
-                ))}
+                </div>
               </div>
-            </>
-          )}
 
-          {!readOnly && filledCells === totalCells && totalCells > 0 && invalidCells === 0 && (
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn-primary btn-lg" onClick={() => setConfirmOpen(true)}>
-                <CheckCircle2 size={17} /> Submit Completed Score Sheet
-              </button>
+              {currentInvalid > 0 && (
+                <Alert type="error">
+                  {currentInvalid} score{currentInvalid === 1 ? '' : 's'} exceed the allowed range. Check highlighted fields.
+                </Alert>
+              )}
+
+              <div className="stack">
+                {sheet.criteria.map((cr) => {
+                  const key = cellKey(current.id, cr.id);
+                  const invalid = isCellInvalid(current.id, cr);
+                  return (
+                    <div
+                      key={cr.id}
+                      className="row-between"
+                      style={{ padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)' }}
+                    >
+                      <div style={{ flex: 1, minWidth: 160 }}>
+                        <div style={{ fontWeight: 600 }}>
+                          {cr.name}
+                          {cr.weight !== null && <span className="subtle" style={{ fontWeight: 400 }}> ({cr.weight}%)</span>}
+                        </div>
+                        {cr.description && <div className="subtle">{cr.description}</div>}
+                        <div className="subtle">Allowed range: 0 – {cr.maxScore}</div>
+                      </div>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="any"
+                        min="0"
+                        max={cr.maxScore}
+                        disabled={readOnly}
+                        className={`input input-score${invalid ? ' invalid' : ''}`}
+                        style={{ width: 96, fontSize: 16, fontWeight: 600 }}
+                        aria-label={`${current.name} – ${cr.name} (max ${cr.maxScore})`}
+                        value={values[key] ?? ''}
+                        onChange={(e) => onCellChange(current.id, cr, e.target.value)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="row-between subtle" style={{ paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+                <span className="row" style={{ gap: 5 }}>
+                  <Lock size={13} /> Previous &amp; upcoming entries are hidden to prevent bias.
+                </span>
+                <span>
+                  {saveState === 'saving'
+                    ? 'Saving draft…'
+                    : savedAt
+                      ? `Draft saved ${new Date(savedAt).toLocaleTimeString()}`
+                      : `${currentFilled}/${sheet.criteria.length} criteria`}
+                </span>
+              </div>
+
+              <div className="row-between" style={{ gap: 10 }}>
+                <button type="button" className="btn btn-secondary" onClick={flush} disabled={readOnly || saveState === 'saving'}>
+                  <Save size={15} /> Save Draft
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg"
+                  style={{ flex: 1 }}
+                  disabled={readOnly || currentInvalid > 0 || currentFilled < sheet.criteria.length || sheet.criteria.length === 0}
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  {isLast ? (
+                    <>
+                      <Send size={16} /> Submit Final {entryLabel}
+                    </>
+                  ) : (
+                    <>
+                      Submit &amp; Next {entryLabel} <ArrowRight size={16} />
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           )}
 
           <ConfirmModal
             open={confirmOpen}
-            title="Submit score sheet?"
-            message="Once submitted, your scores will be sent to the tallying engine and locked from further editing unless returned by the administrator."
-            confirmLabel="Submit Score Sheet"
+            title={`Submit scores for ${current?.name}?`}
+            message={isLast
+              ? `This is the last ${entryLabel.toLowerCase()}. Submitting will lock your scores for "${current?.name}" and complete your entire score sheet.`
+              : `Once submitted, scores for "${current?.name}" will be locked and cannot be changed, and you will move on to the next ${entryLabel.toLowerCase()}.`}
+            confirmLabel={isLast ? 'Submit & Complete' : 'Submit & Next'}
             busy={submitting}
-            onConfirm={handleSubmit}
+            onConfirm={handleSubmitCurrent}
             onCancel={() => setConfirmOpen(false)}
           />
         </div>
