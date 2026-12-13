@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Blocks, Code2, CheckCircle2, AlertCircle, X, Delete, Trash2, Plus, Calculator, Save,
+  Blocks, Code2, CheckCircle2, AlertCircle, X, Delete, Trash2, Plus, Calculator, Save, Sparkles,
 } from 'lucide-react';
 import {
   buildVariableCatalog, validateFormula, evaluate, computeVariables,
@@ -120,6 +120,21 @@ export function FormulaEditor({ competition, disabled, onSave }) {
   const constantVars = catalog.filter((v) => v.group === 'constant');
   const noSetup = competition.judgeCount < 1 || competition.criteria.length === 0;
 
+  // Dynamic 1-click helpers generated from this competition's actual configured judges & criteria
+  const allJudgeNames = judgeVars.map((v) => v.name);
+  const applyQuick = (expr) => {
+    if (disabled) return;
+    setFormula(expr);
+    setSaveMsg(null);
+    setSaveErr(null);
+  };
+  const avgAllJudgesExpr = allJudgeNames.length ? `avg(${allJudgeNames.join(', ')})` : '';
+  const sumAllJudgesExpr = allJudgeNames.length ? `sum(${allJudgeNames.join(', ')})` : '';
+  const hasAllWeights = competition.criteria.length > 0 && competition.criteria.every((c) => c.weight !== null && c.weight !== undefined && c.weight !== '');
+  const weightedExpr = hasAllWeights
+    ? competition.criteria.map((c) => `(${c.code}_AVG / ${c.code}_MAX * ${c.code}_WEIGHT)`).join(' + ')
+    : '';
+
   return (
     <div className="stack">
       {noSetup && (
@@ -166,6 +181,46 @@ export function FormulaEditor({ competition, disabled, onSave }) {
         {/* OPTION A: VISUAL FORMULA BUILDER */}
         {mode === 'builder' && (
           <div className="stack">
+            {!noSetup && (
+              <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                <div className="row" style={{ gap: 6, marginBottom: 8 }}>
+                  <Sparkles size={15} style={{ color: 'var(--accent)' }} />
+                  <strong style={{ fontSize: 13 }}>Quick Formula</strong>
+                  <span className="subtle">
+                    — One click to fill (highest score wins by default; change in Overview → Ranking Order)
+                  </span>
+                </div>
+                <div className="op-grid">
+                  <button
+                    type="button"
+                    className="btn btn-accent btn-sm"
+                    disabled={disabled}
+                    onClick={() => applyQuick(avgAllJudgesExpr)}
+                  >
+                    Average of All Judges ({allJudgeNames.length === 1 ? 'J1' : `J1–J${allJudgeNames.length}`})
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={disabled}
+                    onClick={() => applyQuick(sumAllJudgesExpr)}
+                  >
+                    Total Sum of All Judges
+                  </button>
+                  {weightedExpr && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={disabled}
+                      onClick={() => applyQuick(weightedExpr)}
+                    >
+                      Weighted Criteria (% Allocation)
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div>
               <div className="row-between" style={{ marginBottom: 6 }}>
                 <label className="subtle" style={{ fontWeight: 600 }}>Formula expression</label>

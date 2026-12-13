@@ -45,6 +45,19 @@ describe('FormulaEditor', () => {
     await waitFor(() => expect(screen.getByText(/Scoring formula saved/i)).toBeTruthy());
   });
 
+  it('fills Average of All Judges in one click and validates cleanly', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<FormulaEditor competition={competition} disabled={false} onSave={onSave} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Average of All Judges/i }));
+    expect(screen.getByText('Valid formula')).toBeTruthy();
+    expect(screen.getByText('avg(J1, J2)')).toBeTruthy();
+    expect(screen.getByText('80.00')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Save Formula/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('avg(J1, J2)', 'builder'));
+  });
+
   it('rejects invalid formulas and disables save', () => {
     const onSave = vi.fn();
     render(<FormulaEditor competition={{ ...competition, formulaMode: 'manual' }} disabled={false} onSave={onSave} />);
