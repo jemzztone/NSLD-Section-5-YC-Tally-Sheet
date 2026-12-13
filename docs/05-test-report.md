@@ -40,7 +40,7 @@ Verified against running Express API (`:3001`) + Vite client (`:5173`) + Postgre
 | 14 | Modern minimalist design standards (Inter, Lucide SVG, no emojis) | **Verified** | `index.css` + live E2E |
 | 15 | Responsive across supported screen sizes | **Verified** | Desktop `1280×800` & mobile `390×844` live browser tests |
 | 16 | PWA requirements (manifest, icons, SW app-shell only) | **Verified** | `vite.config.js` + production build output (`manifest.webmanifest`, `sw.js`) |
-| 17 | Source code maintained in designated GitHub repository | **Pending push** | Will be verified upon push to `jemzztone/NSLD-Section-5-YC-Tally-Sheet` |
+| 17 | Source code maintained in designated GitHub repository | **Verified** | Pushed to `jemzztone/NSLD-Section-5-YC-Tally-Sheet` (`main`) |
 | 18 | Automated commit and push workflows configured | **Verified** | Git remote `origin` configured; push verified on completion |
 | 19 | CI/CD checks run before production deployment | **Configured** | `.github/workflows/ci.yml` (runs on GitHub after push) |
 | 20 | Sensitive credentials and production data protected | **Verified** | `.gitignore`, `.env.example`, hashed secrets/passwords, httpOnly cookies |
