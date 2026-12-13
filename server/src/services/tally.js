@@ -111,7 +111,7 @@ export async function computeTally(db, comp) {
       j.number, Object.fromEntries(comp.criteria.map((c) => [c.code, values[`J${j.number}_${c.code}`]])),
     ]));
     return {
-      id: ct.id, name: ct.name, affiliation: ct.affiliation, position: ct.position,
+      id: ct.id, name: ct.name, affiliation: ct.affiliation, teamId: ct.teamId ?? null, teamName: ct.teamName ?? null, position: ct.position,
       score, error, criterionAverages, judgeTotals, judgeScores,
     };
   });
@@ -125,7 +125,7 @@ export async function computeTally(db, comp) {
   return {
     ...base,
     rows: ranked.map((r) => ({
-      contestantId: r.id, name: r.name, affiliation: r.affiliation,
+      contestantId: r.id, name: r.name, affiliation: r.affiliation, teamId: r.teamId ?? null, teamName: r.teamName ?? null,
       rank: r.rank, score: r.score, displayScore: r.rounded, error: r.error,
       tieBreakApplied: r.tieBreakApplied,
       criterionAverages: r.criterionAverages, judgeTotals: r.judgeTotals, judgeScores: r.judgeScores,

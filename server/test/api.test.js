@@ -316,3 +316,67 @@ describe('formula equivalence, missing scores and tie-breaking', () => {
     await request(app).post('/api/auth/judge/login').send({ code: codes[1] }).expect(403);
   });
 });
+
+describe('general tally sheet (team events vs local churches)', () => {
+  it('separates Team Events and Local Church standings and counts only published competitions', async () => {
+    const teamA = (await admin.post('/api/teams').send({ name: 'Team Alpha', scope: 'team' }).expect(201)).body;
+    const teamB = (await admin.post('/api/teams').send({ name: 'Team Beta', scope: 'team' }).expect(201)).body;
+    const churchX = (await admin.post('/api/teams').send({ name: 'Church North', scope: 'church' }).expect(201)).body;
+    const churchY = (await admin.post('/api/teams').send({ name: 'Church South', scope: 'church' }).expect(201)).body;
+
+    // Helper to run a 1-judge competition with rankPoints and linked teams
+    const runEvent = async ({ name, scope, rankPoints, entries, scores, publish }) => {
+      const comp = (await admin.post('/api/competitions').send({ name, scope, entryType: 'group', rankPoints }).expect(201)).body;
+      await admin.post(`/api/competitions/${comp.id}/criteria`).send({ name: 'Score', maxScore: 100 }).expect(201);
+      await admin.put(`/api/competitions/${comp.id}/judges`).send({ count: 1 }).expect(200);
+      for (const e of entries) {
+        await admin.post(`/api/competitions/${comp.id}/contestants`).send(e).expect(201);
+      }
+      await admin.put(`/api/competitions/${comp.id}/formula`).send({ formula: 'J1', mode: 'manual' }).expect(200);
+      const code = (await admin.post(`/api/competitions/${comp.id}/judges/codes`).send({})).body.issuedCodes[0].code;
+      await admin.post(`/api/competitions/${comp.id}/open`).send({}).expect(200);
+      await fillSheet(code, scores);
+      await admin.post(`/api/competitions/${comp.id}/finalize`).send({ confirm: true }).expect(200);
+      if (publish) await admin.post(`/api/competitions/${comp.id}/publish`).send({}).expect(200);
+      return comp;
+    };
+
+    // Cross-scope guard: cannot assign a Local Church to a Team Event contestant
+    const guardComp = (await admin.post('/api/competitions').send({ name: 'Guard', scope: 'team', entryType: 'group' }).expect(201)).body;
+    await admin.post(`/api/competitions/${guardComp.id}/contestants`).send({ name: 'Bad', teamId: churchX.id }).expect(400);
+
+    // 1. Published Team Event: Alpha #1 (10 pts), Beta #2 (7 pts)
+    await runEvent({
+      name: 'Team Relay', scope: 'team', rankPoints: { 1: 10, 2: 7 },
+      entries: [{ name: 'Alpha Squad', teamId: teamA.id }, { name: 'Beta Squad', teamId: teamB.id }],
+      scores: { 'Alpha Squad': { Score: 95 }, 'Beta Squad': { Score: 85 } },
+      publish: true,
+    });
+    // 2. Finalized (UNPUBLISHED) Team Event — must NOT be included yet
+    await runEvent({
+      name: 'Unpublished Team Event', scope: 'team', rankPoints: { 1: 50, 2: 10 },
+      entries: [{ name: 'Alpha Squad', teamId: teamA.id }, { name: 'Beta Squad', teamId: teamB.id }],
+      scores: { 'Alpha Squad': { Score: 50 }, 'Beta Squad': { Score: 99 } },
+      publish: false,
+    });
+    // 3. Published Local Church Competition: Church South #1 (15 pts), Church North #2 (10 pts)
+    await runEvent({
+      name: 'Church Choir', scope: 'church', rankPoints: { 1: 15, 2: 10 },
+      entries: [{ name: 'North Choir', teamId: churchX.id }, { name: 'South Choir', teamId: churchY.id }],
+      scores: { 'North Choir': { Score: 88 }, 'South Choir': { Score: 94 } },
+      publish: true,
+    });
+
+    const gt = (await request(app).get('/api/public/general-tally').expect(200)).body;
+    expect(gt.team.competitions.map((c) => c.name)).toEqual(['Team Relay']);
+    expect(gt.team.standings.map((s) => [s.rank, s.name, s.totalPoints])).toEqual([
+      [1, 'Team Alpha', 10],
+      [2, 'Team Beta', 7],
+    ]);
+    expect(gt.church.competitions.map((c) => c.name)).toEqual(['Church Choir']);
+    expect(gt.church.standings.map((s) => [s.rank, s.name, s.totalPoints])).toEqual([
+      [1, 'Church South', 15],
+      [2, 'Church North', 10],
+    ]);
+  });
+});

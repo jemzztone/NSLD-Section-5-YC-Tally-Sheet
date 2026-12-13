@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { Plus, Trash2, ArrowUp, ArrowDown, ListPlus } from 'lucide-react';
 import { Alert } from '../../components/Alert.jsx';
 import { api } from '../../api.js';
@@ -6,6 +7,8 @@ import { api } from '../../api.js';
 export function ContestantsTab({ comp, onUpdate }) {
   const [name, setName] = useState('');
   const [affiliation, setAffiliation] = useState('');
+  const [teamId, setTeamId] = useState('');
+  const [teams, setTeams] = useState([]);
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -13,15 +16,46 @@ export function ContestantsTab({ comp, onUpdate }) {
 
   const finalized = comp.status === 'finalized' || comp.status === 'published';
   const label = comp.entryType === 'group' ? 'Group / Team' : 'Contestant';
+  const scopeLabel = comp.scope === 'church' ? 'Local Church' : 'Team';
+
+  useEffect(() => {
+    let active = true;
+    api.get(`/teams?scope=${comp.scope || 'team'}`)
+      .then((rows) => { if (active) setTeams(rows); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [comp.scope]);
 
   const addOne = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      onUpdate(await api.post(`/competitions/${comp.id}/contestants`, { name, affiliation }));
+      const payload = {
+        name,
+        affiliation,
+        teamId: teamId ? Number(teamId) : null,
+      };
+      onUpdate(await api.post(`/competitions/${comp.id}/contestants`, payload));
       setName('');
       setAffiliation('');
+      setTeamId('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const assignTeam = async (contestantId, newTeamId) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const tid = newTeamId ? Number(newTeamId) : null;
+      const teamObj = teams.find((t) => t.id === tid);
+      const body = { teamId: tid };
+      if (teamObj) body.affiliation = teamObj.name;
+      onUpdate(await api.patch(`/competitions/${comp.id}/contestants/${contestantId}`, body));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -31,13 +65,16 @@ export function ContestantsTab({ comp, onUpdate }) {
 
   const addBulk = async (e) => {
     e.preventDefault();
+    const byName = new Map(teams.map((t) => [t.name.toLowerCase(), t.id]));
     const entries = bulkText
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean)
       .map((line) => {
         const [n, ...rest] = line.split('|');
-        return { name: n.trim(), affiliation: rest.join('|').trim() };
+        const aff = rest.join('|').trim();
+        const matchedTeamId = byName.get(aff.toLowerCase()) ?? byName.get(n.trim().toLowerCase()) ?? null;
+        return { name: n.trim(), affiliation: aff, teamId: matchedTeamId };
       })
       .filter((x) => x.name);
     if (!entries.length) return;
@@ -85,6 +122,13 @@ export function ContestantsTab({ comp, onUpdate }) {
     <div className="stack">
       {error && <Alert type="error">{error}</Alert>}
 
+      {teams.length === 0 && (
+        <Alert type="info" title={`No ${scopeLabel}s in master list yet`}>
+          To include this competition&apos;s points in the public General Tally Sheet, add {scopeLabel}s from the{' '}
+          <Link to="/admin">Admin Dashboard → Teams &amp; Local Churches</Link> tab first.
+        </Alert>
+      )}
+
       {!finalized && (
         <div className="card">
           <div className="row-between" style={{ marginBottom: 12 }}>
@@ -96,13 +140,30 @@ export function ContestantsTab({ comp, onUpdate }) {
 
           {!bulkMode ? (
             <form onSubmit={addOne}>
-              <div className="grid-2">
+              <div className="grid-3">
                 <div className="field">
                   <label htmlFor="ct-name">{label} Name</label>
                   <input id="ct-name" type="text" className="input" required value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
                 <div className="field">
-                  <label htmlFor="ct-aff">Church / District / Affiliation (optional)</label>
+                  <label htmlFor="ct-team">{scopeLabel} (for General Tally)</label>
+                  <select
+                    id="ct-team"
+                    className="select"
+                    value={teamId}
+                    onChange={(e) => {
+                      setTeamId(e.target.value);
+                      const t = teams.find((x) => String(x.id) === e.target.value);
+                      if (t && !affiliation) setAffiliation(t.name);
+                      if (t && !name && comp.entryType === 'group') setName(t.name);
+                    }}
+                  >
+                    <option value="">— None —</option>
+                    {teams.map((t) => <option key={t.id} value={String(t.id)}>{t.name}</option>)}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="ct-aff">Display Affiliation (optional)</label>
                   <input id="ct-aff" type="text" className="input" value={affiliation} onChange={(e) => setAffiliation(e.target.value)} />
                 </div>
               </div>
@@ -115,12 +176,12 @@ export function ContestantsTab({ comp, onUpdate }) {
           ) : (
             <form onSubmit={addBulk}>
               <div className="field">
-                <label htmlFor="ct-bulk">One entry per line (optional affiliation after <code>|</code>)</label>
+                <label htmlFor="ct-bulk">One entry per line (optional {scopeLabel} name after <code>|</code> — auto-linked if it matches the master list)</label>
                 <textarea
                   id="ct-bulk"
                   className="textarea"
                   rows={5}
-                  placeholder={'Contestant Name | Church or District\nAnother Name | Another Church'}
+                  placeholder={`Entry Name | ${scopeLabel} Name\nAnother Entry | Another ${scopeLabel}`}
                   value={bulkText}
                   onChange={(e) => setBulkText(e.target.value)}
                 />
@@ -146,6 +207,7 @@ export function ContestantsTab({ comp, onUpdate }) {
                 <tr>
                   <th style={{ width: 50 }}>#</th>
                   <th>Name</th>
+                  <th>{scopeLabel}</th>
                   <th>Affiliation</th>
                   {!finalized && <th style={{ width: 120 }}>Actions</th>}
                 </tr>
@@ -155,6 +217,23 @@ export function ContestantsTab({ comp, onUpdate }) {
                   <tr key={c.id}>
                     <td className="subtle">{idx + 1}</td>
                     <td style={{ fontWeight: 500 }}>{c.name}</td>
+                    <td>
+                      {finalized ? (
+                        <span>{c.teamName || '—'}</span>
+                      ) : (
+                        <select
+                          className="select"
+                          style={{ minHeight: 34, padding: '4px 8px', fontSize: 13 }}
+                          value={c.teamId ? String(c.teamId) : ''}
+                          disabled={busy}
+                          onChange={(e) => assignTeam(c.id, e.target.value)}
+                          aria-label={`${scopeLabel} for ${c.name}`}
+                        >
+                          <option value="">— Unlinked —</option>
+                          {teams.map((t) => <option key={t.id} value={String(t.id)}>{t.name}</option>)}
+                        </select>
+                      )}
+                    </td>
                     <td className="muted">{c.affiliation || '—'}</td>
                     {!finalized && (
                       <td>

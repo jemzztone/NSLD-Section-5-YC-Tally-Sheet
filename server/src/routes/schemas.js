@@ -9,11 +9,18 @@ export const idParam = (value, what = 'id') => {
 
 const text = (max) => z.string().trim().max(max);
 
+const rankPointsSchema = z.record(
+  z.string().regex(/^[1-9]\d{0,1}$/, 'Rank key must be a positive whole number (1–99)'),
+  z.number().finite().nonnegative().max(10000),
+);
+
 export const competitionCreate = z.object({
   name: text(160).min(1, 'Name is required'),
   description: text(2000).optional().default(''),
   category: text(120).optional().default(''),
   entryType: z.enum(['individual', 'group']),
+  scope: z.enum(['team', 'church']).optional().default('team'),
+  rankPoints: rankPointsSchema.optional().default({}),
 });
 
 export const competitionUpdate = z.object({
@@ -21,6 +28,8 @@ export const competitionUpdate = z.object({
   description: text(2000).optional(),
   category: text(120).optional(),
   entryType: z.enum(['individual', 'group']).optional(),
+  scope: z.enum(['team', 'church']).optional(),
+  rankPoints: rankPointsSchema.optional(),
   rankingOrder: z.enum(['desc', 'asc']).optional(),
   tieBreakMode: z.enum(['shared', 'criteria']).optional(),
   tieBreakCriteria: z.array(z.number().int().positive()).max(50).optional(),
@@ -47,6 +56,7 @@ export const judgeUpdate = z.object({ name: text(120) });
 export const contestantInput = z.object({
   name: text(160).min(1, 'Name is required'),
   affiliation: text(160).optional().default(''),
+  teamId: z.number().int().positive().nullable().optional().default(null),
 });
 export const contestantUpdate = contestantInput.partial().strict();
 export const contestantBulk = z.object({ entries: z.array(contestantInput).min(1).max(500) });

@@ -9,6 +9,8 @@ export function mapCompetition(r) {
     description: r.description,
     category: r.category,
     entryType: r.entry_type,
+    scope: r.scope ?? 'team',
+    rankPoints: r.rank_points ?? {},
     judgeCount: r.judge_count,
     formula: r.formula,
     formulaMode: r.formula_mode,
@@ -29,7 +31,10 @@ export const mapCriterion = (r) => ({
   maxScore: r.max_score, weight: r.weight, position: r.position,
 });
 
-export const mapContestant = (r) => ({ id: r.id, name: r.name, affiliation: r.affiliation, position: r.position });
+export const mapContestant = (r) => ({
+  id: r.id, name: r.name, affiliation: r.affiliation, position: r.position,
+  teamId: r.team_id ?? null, teamName: r.team_name ?? null,
+});
 
 export const mapJudge = (r) => ({
   id: r.id, number: r.judge_number, name: r.name,
@@ -46,7 +51,13 @@ export async function loadCompetition(db, id, { forUpdate = false } = {}) {
   // Sequential: `db` may be a single transaction client, which cannot run queries concurrently.
   const criteria = await db.query('SELECT * FROM criteria WHERE competition_id = $1 ORDER BY position, id', [id]);
   const judges = await db.query('SELECT * FROM judges WHERE competition_id = $1 ORDER BY judge_number', [id]);
-  const contestants = await db.query('SELECT * FROM contestants WHERE competition_id = $1 ORDER BY position, id', [id]);
+  const contestants = await db.query(
+    `SELECT ct.*, t.name AS team_name
+       FROM contestants ct
+       LEFT JOIN teams t ON t.id = ct.team_id
+      WHERE ct.competition_id = $1
+      ORDER BY ct.position, ct.id`, [id],
+  );
   return {
     ...mapCompetition(c.rows[0]),
     criteria: criteria.rows.map(mapCriterion),

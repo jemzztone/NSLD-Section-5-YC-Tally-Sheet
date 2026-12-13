@@ -61,10 +61,11 @@ router.post('/', async (req, res) => {
   const body = S.competitionCreate.parse(req.body);
   const id = await withTransaction(async (db) => {
     const { rows } = await db.query(
-      `INSERT INTO competitions (name, description, category, entry_type) VALUES ($1, $2, $3, $4) RETURNING id`,
-      [body.name, body.description, body.category, body.entryType],
+      `INSERT INTO competitions (name, description, category, entry_type, scope, rank_points)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [body.name, body.description, body.category, body.entryType, body.scope, JSON.stringify(body.rankPoints)],
     );
-    await audit(db, { competitionId: rows[0].id, actor: actorOf(req), action: 'competition.created', details: { name: body.name } });
+    await audit(db, { competitionId: rows[0].id, actor: actorOf(req), action: 'competition.created', details: { name: body.name, scope: body.scope } });
     return rows[0].id;
   });
   await respondFull(res, { query }, id, 201);
@@ -87,14 +88,22 @@ router.patch('/:id', async (req, res) => {
     }
     const cols = {
       name: 'name', description: 'description', category: 'category', entryType: 'entry_type',
+      scope: 'scope', rankPoints: 'rank_points',
       rankingOrder: 'ranking_order', tieBreakMode: 'tie_break_mode', tieBreakCriteria: 'tie_break_criteria', decimalPlaces: 'decimal_places',
     };
     const sets = [];
     const params = [];
     for (const [k, col] of Object.entries(cols)) {
-      if (body[k] !== undefined) { params.push(body[k]); sets.push(`${col} = $${params.length}`); }
+      if (body[k] !== undefined) {
+        params.push(k === 'rankPoints' ? JSON.stringify(body[k]) : body[k]);
+        sets.push(`${col} = $${params.length}`);
+      }
     }
     if (!sets.length) return;
+    if (body.scope && body.scope !== comp.scope) {
+      // Clear contestant team links when switching between Team Events and Local Church Competitions.
+      await db.query('UPDATE contestants SET team_id = NULL WHERE competition_id = $1', [id]);
+    }
     if (scoring.length) sets.push('config_version = config_version + 1');
     params.push(id);
     await db.query(`UPDATE competitions SET ${sets.join(', ')}, updated_at = now() WHERE id = $${params.length}`, params);
@@ -290,10 +299,25 @@ router.post('/:id/judges/:judgeId/return', async (req, res) => {
 
 /* ---------------- Contestants ---------------- */
 
+async function validateTeamId(db, comp, teamId) {
+  if (teamId === null || teamId === undefined) return null;
+  const { rows } = await db.query('SELECT id, name, scope FROM teams WHERE id = $1', [teamId]);
+  if (!rows[0]) throw badRequest('Selected Team / Local Church does not exist');
+  if (rows[0].scope !== comp.scope) {
+    throw badRequest(`Selected entry does not belong to ${comp.scope === 'church' ? 'Local Churches' : 'Teams'}`);
+  }
+  return rows[0];
+}
+
 async function insertContestants(db, comp, entries) {
   let pos = comp.contestants.length ? Math.max(...comp.contestants.map((c) => c.position)) + 1 : 0;
   for (const e of entries) {
-    await db.query('INSERT INTO contestants (competition_id, name, affiliation, position) VALUES ($1, $2, $3, $4)', [comp.id, e.name, e.affiliation, pos++]);
+    const team = await validateTeamId(db, comp, e.teamId ?? null);
+    const aff = e.affiliation || (team ? team.name : '');
+    await db.query(
+      'INSERT INTO contestants (competition_id, name, affiliation, team_id, position) VALUES ($1, $2, $3, $4, $5)',
+      [comp.id, e.name, aff, team ? team.id : null, pos++],
+    );
   }
   await touch(db, comp.id);
 }
@@ -332,9 +356,10 @@ router.patch('/:id/contestants/:contestantId', async (req, res) => {
   const cid = S.idParam(req.params.contestantId, 'contestant id');
   await mutate(req, async (db, comp, id) => {
     assertNotFinalized(comp);
+    if (body.teamId !== undefined) await validateTeamId(db, comp, body.teamId);
     const sets = []; const params = [];
-    for (const k of ['name', 'affiliation']) {
-      if (body[k] !== undefined) { params.push(body[k]); sets.push(`${k} = $${params.length}`); }
+    for (const [k, col] of [['name', 'name'], ['affiliation', 'affiliation'], ['teamId', 'team_id']]) {
+      if (body[k] !== undefined) { params.push(body[k]); sets.push(`${col} = $${params.length}`); }
     }
     if (!sets.length) return;
     params.push(cid, id);

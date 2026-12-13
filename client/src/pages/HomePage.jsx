@@ -50,7 +50,7 @@ export function HomePage() {
 
               <Link to="/results" className="btn btn-ghost btn-lg">
                 <Trophy size={18} />
-                Published Results
+                General Tally &amp; Results
               </Link>
             </div>
           </div>

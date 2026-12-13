@@ -28,7 +28,7 @@ export function Layout({ children, narrow = false }) {
           <nav className="nav-links" aria-label="Primary">
             <NavLink to="/results" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
               <Trophy size={16} />
-              <span>Results</span>
+              <span>General Tally</span>
             </NavLink>
 
             {session.role === 'admin' && (

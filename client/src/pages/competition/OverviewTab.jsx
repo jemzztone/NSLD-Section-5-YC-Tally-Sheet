@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
-  Save, Radio, LockOpen, CheckCircle2, Globe, EyeOff, RotateCcw, Trash2, History, XCircle,
+  Save, Radio, LockOpen, CheckCircle2, Globe, EyeOff, RotateCcw, Trash2, History, XCircle, Plus, X,
 } from 'lucide-react';
 import { Alert } from '../../components/Alert.jsx';
 import { ConfirmModal } from '../../components/ConfirmModal.jsx';
@@ -11,12 +11,16 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
     name: comp.name,
     category: comp.category,
     entryType: comp.entryType,
+    scope: comp.scope || 'team',
     description: comp.description,
     rankingOrder: comp.rankingOrder,
     tieBreakMode: comp.tieBreakMode,
     tieBreakCriteria: comp.tieBreakCriteria,
     decimalPlaces: comp.decimalPlaces,
   });
+  const [rankRows, setRankRows] = useState(() => Object.entries(comp.rankPoints || {})
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([rank, points]) => ({ rank, points: String(points) })));
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
   const [err, setErr] = useState(null);
@@ -41,10 +45,20 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
     setMsg(null);
     setErr(null);
     try {
+      const rankPoints = {};
+      for (const r of rankRows) {
+        const rk = String(r.rank).trim();
+        const pt = Number(r.points);
+        if (/^[1-9]\d{0,1}$/.test(rk) && Number.isFinite(pt) && pt >= 0) {
+          rankPoints[rk] = pt;
+        }
+      }
       const payload = {
         name: form.name,
         category: form.category,
         entryType: form.entryType,
+        scope: form.scope,
+        rankPoints,
         description: form.description,
       };
       if (!scoringLocked) {
@@ -223,7 +237,20 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
           </div>
         </div>
 
-        <div className="grid-2">
+        <div className="grid-3">
+          <div className="field">
+            <label htmlFor="ov-scope">General Tally Category</label>
+            <select
+              id="ov-scope"
+              className="select"
+              disabled={finalized}
+              value={form.scope}
+              onChange={(e) => setForm({ ...form, scope: e.target.value })}
+            >
+              <option value="team">Team Events</option>
+              <option value="church">Local Church Competitions</option>
+            </select>
+          </div>
           <div className="field">
             <label htmlFor="ov-type">Entry Type</label>
             <select
@@ -248,6 +275,77 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
           </div>
+        </div>
+
+        {/* General Tally Points by Rank */}
+        <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+          <div className="row-between" style={{ marginBottom: 8 }}>
+            <div>
+              <h3 style={{ margin: 0 }}>General Tally Sheet – Points by Rank</h3>
+              <span className="field-hint">
+                Configure how many points each rank earns toward the overall {form.scope === 'church' ? 'Local Church' : 'Team'} Standing.
+              </span>
+            </div>
+            {!finalized && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  const nextRank = rankRows.length ? Math.max(...rankRows.map((r) => Number(r.rank) || 0)) + 1 : 1;
+                  setRankRows((prev) => [...prev, { rank: String(nextRank), points: '' }]);
+                }}
+              >
+                <Plus size={14} /> Add Rank
+              </button>
+            )}
+          </div>
+          {rankRows.length === 0 ? (
+            <p className="subtle" style={{ marginBottom: 8 }}>No rank points configured yet. Click &ldquo;Add Rank&rdquo; to assign points (e.g. Rank 1 = 10 pts).</p>
+          ) : (
+            <div className="op-grid" style={{ marginBottom: 8 }}>
+              {rankRows.map((row, idx) => (
+                <div key={idx} className="row" style={{ gap: 6, padding: '6px 10px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface-muted)' }}>
+                  <span className="subtle">Rank</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="99"
+                    className="input"
+                    style={{ width: 58, minHeight: 32, padding: '4px 6px' }}
+                    disabled={finalized}
+                    value={row.rank}
+                    onChange={(e) => setRankRows((prev) => prev.map((x, i) => (i === idx ? { ...x, rank: e.target.value } : x)))}
+                    aria-label="Rank number"
+                  />
+                  <span className="subtle">=</span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    className="input"
+                    style={{ width: 72, minHeight: 32, padding: '4px 6px' }}
+                    placeholder="pts"
+                    disabled={finalized}
+                    value={row.points}
+                    onChange={(e) => setRankRows((prev) => prev.map((x, i) => (i === idx ? { ...x, points: e.target.value } : x)))}
+                    aria-label="Points for rank"
+                  />
+                  <span className="subtle">pts</span>
+                  {!finalized && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ padding: '2px 4px', minHeight: 26 }}
+                      onClick={() => setRankRows((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label="Remove rank row"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="grid-3" style={{ marginTop: 8 }}>

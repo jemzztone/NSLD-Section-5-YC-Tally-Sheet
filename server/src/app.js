@@ -6,6 +6,7 @@ import { loadSession } from './middleware/auth.js';
 import { errorHandler, notFoundHandler, HttpError } from './middleware/errors.js';
 import authRoutes from './routes/auth.js';
 import competitionRoutes from './routes/competitions.js';
+import teamRoutes from './routes/teams.js';
 import judgeRoutes from './routes/judge.js';
 import publicRoutes from './routes/public.js';
 
@@ -50,6 +51,7 @@ export function createApp() {
   api.use(loadSession);
   api.use('/auth', authRoutes);
   api.use('/competitions', competitionRoutes);
+  api.use('/teams', teamRoutes);
   api.use('/judge', judgeRoutes);
   api.use('/public', publicRoutes);
   api.use(notFoundHandler);

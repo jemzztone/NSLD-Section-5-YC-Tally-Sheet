@@ -59,8 +59,9 @@ export function PublicResultsDetailPage() {
                   <tr>
                     <th style={{ width: 72 }}>Rank</th>
                     <th>{data.competition.entryType === 'group' ? 'Group / Team' : 'Contestant'}</th>
-                    <th>Affiliation</th>
+                    <th>{data.competition.scope === 'church' ? 'Local Church' : 'Team / Affiliation'}</th>
                     <th className="num">Final Score</th>
+                    {Object.keys(data.rankPoints || {}).length > 0 && <th className="num">Tally Pts</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -71,10 +72,15 @@ export function PublicResultsDetailPage() {
                         {r.tieBreakApplied && <span className="subtle" style={{ marginLeft: 4 }} title="Tie broken by configured priority criteria">*</span>}
                       </td>
                       <td style={{ fontWeight: 500 }}>{r.name}</td>
-                      <td className="muted">{r.affiliation || '—'}</td>
+                      <td className="muted">{r.teamName || r.affiliation || '—'}</td>
                       <td className="num mono" style={{ fontWeight: 600 }}>
                         {r.displayScore !== null ? r.displayScore.toFixed(data.decimalPlaces) : '—'}
                       </td>
+                      {Object.keys(data.rankPoints || {}).length > 0 && (
+                        <td className="num mono" style={{ fontWeight: 600, color: 'var(--accent)' }}>
+                          {r.earnedPoints !== null && r.earnedPoints !== undefined ? r.earnedPoints : '—'}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
