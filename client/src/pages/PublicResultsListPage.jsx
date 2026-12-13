@@ -109,7 +109,7 @@ export function PublicResultsListPage() {
   const churchEvents = items.filter((c) => c.scope === 'church');
 
   return (
-    <Layout>
+    <Layout hideLogin>
       <div className="stack">
         <div>
           <h1>General Tally Sheet &amp; Results</h1>

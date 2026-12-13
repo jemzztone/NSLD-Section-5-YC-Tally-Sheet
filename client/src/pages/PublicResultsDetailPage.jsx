@@ -19,7 +19,7 @@ export function PublicResultsDetailPage() {
   }, [id]);
 
   return (
-    <Layout>
+    <Layout hideLogin>
       <div className="stack">
         <div className="row-between no-print">
           <Link to="/results" className="btn btn-ghost btn-sm">
