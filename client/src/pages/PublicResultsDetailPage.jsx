@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'react';
+import { useParams, Link } from 'react-router';
+import { ArrowLeft, Printer, Trophy } from 'lucide-react';
+import { Layout } from '../components/Layout.jsx';
+import { Alert } from '../components/Alert.jsx';
+import { api } from '../api.js';
+
+export function PublicResultsDetailPage() {
+  const { id } = useParams();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    api.get(`/public/results/${id}`)
+      .then(setData)
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  return (
+    <Layout>
+      <div className="stack">
+        <div className="row-between no-print">
+          <Link to="/results" className="btn btn-ghost btn-sm">
+            <ArrowLeft size={15} /> All Published Results
+          </Link>
+          {data && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+              <Printer size={15} /> Print Report
+            </button>
+          )}
+        </div>
+
+        {error && <Alert type="error">{error}</Alert>}
+
+        {loading ? (
+          <div className="card empty-state"><span className="spinner" /></div>
+        ) : data ? (
+          <div className="card">
+            <div className="row-between" style={{ marginBottom: 16 }}>
+              <div>
+                <div className="subtle">NSLD Section 5 – Youth Conference · Official Results</div>
+                <h1 style={{ marginTop: 2 }}>{data.competition.name}</h1>
+                <div className="row subtle">
+                  {data.competition.category && <span>{data.competition.category}</span>}
+                  <span>{data.competition.entryType === 'group' ? 'Group' : 'Individual'}</span>
+                  <span>Finalized {new Date(data.finalizedAt).toLocaleString()}</span>
+                </div>
+              </div>
+              <Trophy size={28} style={{ color: 'var(--success)' }} className="no-print" />
+            </div>
+
+            {data.competition.description && <p className="muted">{data.competition.description}</p>}
+
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style={{ width: 72 }}>Rank</th>
+                    <th>{data.competition.entryType === 'group' ? 'Group / Team' : 'Contestant'}</th>
+                    <th>Affiliation</th>
+                    <th className="num">Final Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.map((r, i) => (
+                    <tr key={i}>
+                      <td style={{ fontWeight: 700 }}>
+                        {r.rank ?? '—'}
+                        {r.tieBreakApplied && <span className="subtle" style={{ marginLeft: 4 }} title="Tie broken by configured priority criteria">*</span>}
+                      </td>
+                      <td style={{ fontWeight: 500 }}>{r.name}</td>
+                      <td className="muted">{r.affiliation || '—'}</td>
+                      <td className="num mono" style={{ fontWeight: 600 }}>
+                        {r.displayScore !== null ? r.displayScore.toFixed(data.decimalPlaces) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {data.rows.some((r) => r.tieBreakApplied) && (
+              <p className="subtle" style={{ marginTop: 10 }}>
+                * Tie broken using configured criteria priority: {data.tieBreakCriteria.map((c) => c.name).join(' → ')}.
+              </p>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </Layout>
+  );
+}

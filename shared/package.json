@@ -1,0 +1,14 @@
+{
+  "name": "@tally/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "formula/index.js",
+  "exports": {
+    ".": "./formula/index.js",
+    "./formula": "./formula/index.js"
+  },
+  "scripts": {
+    "test": "vitest run"
+  }
+}

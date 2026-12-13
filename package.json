@@ -1,0 +1,36 @@
+{
+  "name": "nsld-section5-yc-tally-sheet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NSLD Section 5 – Youth Conference Tally Sheet: dynamic judging score sheets and competition tallying (PWA).",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm run dev -w server & npm run dev -w client",
+    "dev:server": "npm run dev -w server",
+    "dev:client": "npm run dev -w client",
+    "db:local": "node scripts/local-db.js",
+    "migrate": "npm run migrate -w server",
+    "create-admin": "npm run create-admin -w server --",
+    "lint": "eslint .",
+    "test": "npm run test -w shared && npm run test -w server && npm run test -w client",
+    "build": "npm run build -w client",
+    "check": "npm run lint && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "embedded-postgres": "^17.12.0-beta.19",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}
