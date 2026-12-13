@@ -55,7 +55,7 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
       }
       const payload = {
         name: form.name,
-        category: form.category,
+        category: form.scope === 'church' ? 'Per Local Church' : 'Per Team',
         entryType: form.entryType,
         scope: form.scope,
         rankPoints,
@@ -225,21 +225,7 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
             />
           </div>
           <div className="field">
-            <label htmlFor="ov-cat">Category</label>
-            <input
-              id="ov-cat"
-              type="text"
-              className="input"
-              disabled={finalized}
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-            />
-          </div>
-        </div>
-
-        <div className="grid-3">
-          <div className="field">
-            <label htmlFor="ov-scope">General Tally Category</label>
+            <label htmlFor="ov-scope">Category</label>
             <select
               id="ov-scope"
               className="select"
@@ -247,10 +233,13 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
               value={form.scope}
               onChange={(e) => setForm({ ...form, scope: e.target.value })}
             >
-              <option value="team">Team Events</option>
-              <option value="church">Local Church Competitions</option>
+              <option value="team">Per Team</option>
+              <option value="church">Per Local Church</option>
             </select>
           </div>
+        </div>
+
+        <div className="grid-2">
           <div className="field">
             <label htmlFor="ov-type">Entry Type</label>
             <select

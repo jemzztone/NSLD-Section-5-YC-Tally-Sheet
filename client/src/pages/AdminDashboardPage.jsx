@@ -14,7 +14,7 @@ export function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showNew, setShowNew] = useState(false);
-  const [form, setForm] = useState({ name: '', category: '', scope: 'team', entryType: 'group', description: '' });
+  const [form, setForm] = useState({ name: '', scope: 'team', entryType: 'group', description: '' });
   const [creating, setCreating] = useState(false);
 
   const [newTeamName, setNewTeamName] = useState('');
@@ -39,7 +39,10 @@ export function AdminDashboardPage() {
     setCreating(true);
     setError(null);
     try {
-      const created = await api.post('/competitions', form);
+      const created = await api.post('/competitions', {
+        ...form,
+        category: form.scope === 'church' ? 'Per Local Church' : 'Per Team',
+      });
       navigate(`/admin/competitions/${created.id}`);
     } catch (err) {
       setError(err.message || 'Failed to create competition');
@@ -141,20 +144,20 @@ export function AdminDashboardPage() {
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="comp-scope">General Tally Category</label>
+                    <label htmlFor="comp-scope">Category</label>
                     <select
                       id="comp-scope"
                       className="select"
                       value={form.scope}
                       onChange={(e) => setForm({ ...form, scope: e.target.value })}
                     >
-                      <option value="team">Team Events (counts toward Team Standing)</option>
-                      <option value="church">Local Church Competitions (counts toward Local Church Standing)</option>
+                      <option value="team">Per Team</option>
+                      <option value="church">Per Local Church</option>
                     </select>
                   </div>
                 </div>
 
-                <div className="grid-3">
+                <div className="grid-2">
                   <div className="field">
                     <label htmlFor="comp-type">Entry Type</label>
                     <select
@@ -166,17 +169,6 @@ export function AdminDashboardPage() {
                       <option value="individual">Individual Contestants</option>
                       <option value="group">Groups / Teams</option>
                     </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="comp-category">Category Label (optional)</label>
-                    <input
-                      id="comp-category"
-                      type="text"
-                      className="input"
-                      maxLength={120}
-                      value={form.category}
-                      onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    />
                   </div>
                   <div className="field">
                     <label htmlFor="comp-desc">Description (optional)</label>
@@ -223,13 +215,12 @@ export function AdminDashboardPage() {
                           <strong style={{ fontSize: 16 }}>{c.name}</strong>
                           <span className="badge badge-draft">
                             {c.scope === 'church' ? <Building2 size={12} /> : <Flag size={12} />}
-                            {c.scope === 'church' ? 'Local Church' : 'Team Event'}
+                            {c.scope === 'church' ? 'Per Local Church' : 'Per Team'}
                           </span>
                           <StatusBadge status={c.status} />
                           {c.configLocked && <LockedBadge />}
                         </div>
                         <div className="row subtle" style={{ gap: 14 }}>
-                          {c.category && <span>{c.category}</span>}
                           <span>{c.entryType === 'group' ? 'Group' : 'Individual'}</span>
                           <span className="row" style={{ gap: 4 }}>
                             <Scale size={13} /> {c.criteriaCount} criteria
