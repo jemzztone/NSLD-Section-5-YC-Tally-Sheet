@@ -10,6 +10,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/permanent-marker": "^5.3.1",
+    "@fontsource/pirata-one": "^5.3.1",
     "@tally/shared": "1.0.0",
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",

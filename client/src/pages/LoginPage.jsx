@@ -72,20 +72,19 @@ export function LoginPage({ defaultRole }) {
   return (
     <Layout narrow>
       <div className="card" style={{ marginTop: 20 }}>
-        <div className="row" style={{ marginBottom: 16 }}>
+        <div className="row" style={{ marginBottom: 16, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
           <span className="brand-mark"><ActiveIcon size={18} /></span>
-          <div>
-            <h1 style={{ fontSize: '1.35rem', marginBottom: 0 }}>{activeMeta.label} Sign In</h1>
-            <span className="subtle">{activeMeta.subtitle}</span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h1 style={{ fontSize: '1.35rem', marginBottom: 2 }}>{activeMeta.label} Sign In</h1>
+            <span className="subtle" style={{ display: 'block' }}>{activeMeta.subtitle}</span>
           </div>
         </div>
 
         {/* Role Selector */}
         <div
-          className="tabs"
+          className="tabs role-tabs"
           role="tablist"
           aria-label="Select sign-in role"
-          style={{ marginBottom: 18, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}
         >
           {ROLES.map(({ id, label, Icon }) => (
             <button
@@ -94,7 +93,6 @@ export function LoginPage({ defaultRole }) {
               role="tab"
               aria-selected={role === id}
               className={`tab${role === id ? ' active' : ''}`}
-              style={{ justifyContent: 'center' }}
               onClick={() => switchRole(id)}
             >
               <Icon size={15} />

@@ -44,11 +44,11 @@ export function HomePage() {
 
         {/* About the Conference */}
         <section className="card event-info-card">
-          <div className="row" style={{ gap: 14, alignItems: 'flex-start' }}>
+          <div className="row" style={{ gap: 14, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
             <div className="event-icon event-icon-orange" style={{ marginBottom: 0, flexShrink: 0 }}>
               <Flame size={22} />
             </div>
-            <div>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <h2 style={{ marginBottom: 6 }}>About the Conference</h2>
               <p className="muted" style={{ marginBottom: 0 }}>
                 Empowering young people across NSLD Section 5 to stand firm in their identity in Christ

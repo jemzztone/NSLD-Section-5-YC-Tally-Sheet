@@ -183,7 +183,7 @@ export function PublicResultsListPage() {
           </p>
         </div>
 
-        <div className="tabs no-print" role="tablist" aria-label="General tally views" style={{ justifyContent: 'center' }}>
+        <div className="tabs tabs-centered no-print" role="tablist" aria-label="General tally views">
           <button
             type="button"
             role="tab"
