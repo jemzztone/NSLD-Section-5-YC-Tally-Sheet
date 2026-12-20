@@ -4,6 +4,7 @@ import { Layout } from '../components/Layout.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { api } from '../api.js';
+import { saveCachedGet, loadCachedGet } from '../offlineQueue.js';
 
 const cellKey = (ctId, crId) => `${ctId}:${crId}`;
 const storageKeyFor = (compId, judgeNum) => `nsld_judge_draft_${compId}_${judgeNum}`;
@@ -57,11 +58,6 @@ export function JudgeSheetPage() {
     }
 
     while (pendingRef.current.size > 0) {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setSaveState('offline');
-        return false;
-      }
-
       const batchEntries = [...pendingRef.current.entries()];
       pendingRef.current.clear();
       const entries = batchEntries.map(([, val]) => val);
@@ -71,8 +67,8 @@ export function JudgeSheetPage() {
       let ok = true;
       const req = api.put('/judge/scores', { entries })
         .then((res) => {
-          setSaveState('saved');
-          setSavedAt(res.savedAt);
+          setSaveState(res?._queuedOffline ? 'offline' : 'saved');
+          if (res?.savedAt) setSavedAt(res.savedAt);
           if (draftKeyRef.current) {
             const stored = readLocalDraft(draftKeyRef.current);
             for (const [k] of batchEntries) {
@@ -80,19 +76,30 @@ export function JudgeSheetPage() {
             }
             writeLocalDraft(draftKeyRef.current, stored);
           }
+          // Keep cached /judge/sheet scores up-to-date for offline reload & summary
+          const cachedSheet = loadCachedGet('/judge/sheet');
+          if (cachedSheet) {
+            const nextScores = [...(cachedSheet.scores || [])];
+            for (const e of entries) {
+              const idx = nextScores.findIndex((s) => s.contestantId === e.contestantId && s.criterionId === e.criterionId);
+              if (e.value === null) {
+                if (idx >= 0) nextScores.splice(idx, 1);
+              } else if (idx >= 0) {
+                nextScores[idx] = { ...nextScores[idx], value: e.value };
+              } else {
+                nextScores.push({ contestantId: e.contestantId, criterionId: e.criterionId, value: e.value });
+              }
+            }
+            saveCachedGet('/judge/sheet', { ...cachedSheet, scores: nextScores });
+          }
         })
         .catch((e) => {
           ok = false;
-          // Restore failed entries without overwriting newer edits for the same cell.
           for (const [k, val] of batchEntries) {
             if (!pendingRef.current.has(k)) pendingRef.current.set(k, val);
           }
-          if (typeof navigator !== 'undefined' && !navigator.onLine) {
-            setSaveState('offline');
-          } else {
-            setSaveState('error');
-            setError(e.message || 'Failed to save draft');
-          }
+          setSaveState('error');
+          setError(e.message || 'Failed to save draft');
         })
         .finally(() => {
           inFlightRef.current = null;
@@ -230,11 +237,6 @@ export function JudgeSheetPage() {
 
   const handleSubmitCurrent = async () => {
     if (!current) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setError('You are currently offline. Your scores are safely backed up on this device — please reconnect to submit and lock.');
-      setConfirmOpen(false);
-      return;
-    }
     setSubmitting(true);
     setError(null);
     try {
@@ -254,7 +256,7 @@ export function JudgeSheetPage() {
       setJustSubmitted(current.name);
       setSheet(updated);
       setSavedAt(null);
-      setSaveState('idle');
+      setSaveState(updated?._queuedOffline ? 'offline' : 'idle');
       setConfirmOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
