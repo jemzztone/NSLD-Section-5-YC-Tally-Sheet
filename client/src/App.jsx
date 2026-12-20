@@ -1,13 +1,11 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { HomePage } from './pages/HomePage.jsx';
-import { AdminLoginPage } from './pages/AdminLoginPage.jsx';
+import { LoginPage } from './pages/LoginPage.jsx';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.jsx';
 import { AdminCompetitionPage } from './pages/AdminCompetitionPage.jsx';
 import { PrintSheetPage } from './pages/PrintSheetPage.jsx';
-import { FacilitatorLoginPage } from './pages/FacilitatorLoginPage.jsx';
 import { FacilitatorDashboardPage } from './pages/FacilitatorDashboardPage.jsx';
-import { JudgeLoginPage } from './pages/JudgeLoginPage.jsx';
 import { JudgeSheetPage } from './pages/JudgeSheetPage.jsx';
 import { PublicResultsListPage } from './pages/PublicResultsListPage.jsx';
 import { PublicResultsDetailPage } from './pages/PublicResultsDetailPage.jsx';
@@ -35,7 +33,9 @@ export function App() {
           <Route path="/results" element={<PublicResultsListPage />} />
           <Route path="/results/:id" element={<PublicResultsDetailPage />} />
 
-          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route path="/login" element={<LoginPage />} />
+
+          <Route path="/admin/login" element={<LoginPage defaultRole="admin" />} />
           <Route
             path="/admin"
             element={<RequireRole role="admin" loginPath="/admin/login"><AdminDashboardPage /></RequireRole>}
@@ -49,13 +49,13 @@ export function App() {
             element={<RequireRole role="admin" loginPath="/admin/login"><PrintSheetPage /></RequireRole>}
           />
 
-          <Route path="/facilitator/login" element={<FacilitatorLoginPage />} />
+          <Route path="/facilitator/login" element={<LoginPage defaultRole="facilitator" />} />
           <Route
             path="/facilitator"
             element={<RequireRole role="facilitator" loginPath="/facilitator/login"><FacilitatorDashboardPage /></RequireRole>}
           />
 
-          <Route path="/judge/login" element={<JudgeLoginPage />} />
+          <Route path="/judge/login" element={<LoginPage defaultRole="judge" />} />
           <Route
             path="/judge"
             element={<RequireRole role="judge" loginPath="/judge/login"><JudgeSheetPage /></RequireRole>}
