@@ -174,14 +174,14 @@ export function PublicResultsListPage() {
             <ArrowLeft size={15} /> Back to Home
           </Link>
         </div>
-        <div>
+        <div style={{ textAlign: 'center' }}>
           <h1>General Tally Sheet &amp; Results</h1>
           <p className="muted" style={{ marginBottom: 0 }}>
             Official published standings for Team Events and Local Church Competitions.
           </p>
         </div>
 
-        <div className="tabs no-print" role="tablist" aria-label="General tally views">
+        <div className="tabs no-print" role="tablist" aria-label="General tally views" style={{ justifyContent: 'center' }}>
           <button
             type="button"
             role="tab"
