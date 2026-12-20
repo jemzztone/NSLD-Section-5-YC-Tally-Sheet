@@ -1,10 +1,67 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Trophy, ArrowLeft, ArrowRight, Flag, Building2, Printer, ListChecks } from 'lucide-react';
+import { Trophy, Crown, Medal, Award, ArrowLeft, ArrowRight, Flag, Building2, Printer, ListChecks } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api.js';
+
+function RankPill({ rank }) {
+  const cls = rank === 1
+    ? 'rank-pill rank-1'
+    : rank === 2
+      ? 'rank-pill rank-2'
+      : rank === 3
+        ? 'rank-pill rank-3'
+        : 'rank-pill';
+  return (
+    <span className={cls}>
+      {rank === 1 && <Crown size={13} />}
+      {rank === 2 && <Medal size={13} />}
+      {rank === 3 && <Award size={13} />}
+      <span>#{rank}</span>
+    </span>
+  );
+}
+
+function PodiumFinish({ standings, entityLabel }) {
+  const hasPoints = standings.some((s) => Number(s.totalPoints) > 0);
+  if (!hasPoints || standings.length === 0) return null;
+
+  const first = standings[0] || null;
+  const second = standings[1] || null;
+  const third = standings[2] || null;
+
+  // Classic podium order on desktop: 2nd (left), 1st (center), 3rd (right)
+  const slots = [
+    second ? { place: 2, entry: second, Icon: Medal, label: '2nd Place' } : null,
+    first ? { place: 1, entry: first, Icon: Crown, label: 'Champion' } : null,
+    third ? { place: 3, entry: third, Icon: Award, label: '3rd Place' } : null,
+  ].filter(Boolean);
+
+  return (
+    <div className="podium-stage no-print" aria-label={`Top ${entityLabel}s Podium`}>
+      {slots.map(({ place, entry, Icon, label }) => (
+        <div key={entry.teamId} className={`podium-slot podium-place-${place}`}>
+          <div className="podium-card">
+            <div className="podium-medal" aria-hidden="true">
+              <Icon size={place === 1 ? 26 : 20} />
+            </div>
+            <div className="podium-tag">{entry.rank === 1 ? label : `Rank #${entry.rank}`}</div>
+            <div className="podium-name" title={entry.name}>{entry.name}</div>
+            <div className="podium-pts mono">
+              {entry.totalPoints}
+              <span>pts</span>
+            </div>
+          </div>
+          <div className="podium-pedestal">
+            <span className="podium-rank-num">{entry.rank}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function GeneralTallyTable({ title, subtitle, entityLabel, data, canPrint }) {
   if (!data || data.standings.length === 0) {
@@ -20,65 +77,74 @@ function GeneralTallyTable({ title, subtitle, entityLabel, data, canPrint }) {
   }
 
   return (
-    <div className="card">
-      <div className="row-between" style={{ marginBottom: 14 }}>
-        <div>
-          <div className="subtle">NSLD Section 5 – Youth Conference · General Tally Sheet</div>
-          <h2 style={{ marginTop: 2, marginBottom: 2 }}>{title}</h2>
-          <p className="subtle" style={{ margin: 0 }}>{subtitle}</p>
+    <div className="stack">
+      <div className="card leaderboard-card">
+        <div className="row-between" style={{ marginBottom: 18 }}>
+          <div>
+            <div className="subtle">NSLD Section 5 – Youth Conference · Official Leaderboard</div>
+            <h2 style={{ marginTop: 2, marginBottom: 2 }}>{title}</h2>
+            <p className="subtle" style={{ margin: 0 }}>{subtitle}</p>
+          </div>
+          {canPrint && (
+            <button type="button" className="btn btn-secondary btn-sm no-print" onClick={() => window.print()}>
+              <Printer size={14} /> Print Tally Sheet
+            </button>
+          )}
         </div>
-        {canPrint && (
-          <button type="button" className="btn btn-secondary btn-sm no-print" onClick={() => window.print()}>
-            <Printer size={14} /> Print Tally Sheet
-          </button>
+
+        <PodiumFinish standings={data.standings} entityLabel={entityLabel} />
+
+        <div className="table-wrap leaderboard-table">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: 88 }}>Rank</th>
+                <th>{entityLabel}</th>
+                {data.competitions.map((c) => (
+                  <th key={c.id} className="num">
+                    <Link to={`/results/${c.id}`} style={{ color: 'inherit' }}>{c.name}</Link>
+                  </th>
+                ))}
+                <th className="num" style={{ width: 130 }}>Total Points</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.standings.map((row) => (
+                <tr
+                  key={row.teamId}
+                  className={row.totalPoints > 0 && row.rank <= 3 ? `lb-row-top lb-row-${row.rank}` : ''}
+                >
+                  <td>
+                    <RankPill rank={row.rank} />
+                  </td>
+                  <td style={{ fontWeight: 700, fontSize: 15.5 }}>{row.name}</td>
+                  {data.competitions.map((c) => {
+                    const cell = row.competitionPoints?.[c.id];
+                    return (
+                      <td key={c.id} className="num mono">
+                        {cell ? (
+                          <strong>{cell.points}</strong>
+                        ) : (
+                          <span className="subtle">—</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                  <td className="num">
+                    <span className="lb-total-pill mono">{row.totalPoints}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {data.competitions.length === 0 && (
+          <p className="subtle" style={{ marginTop: 12, marginBottom: 0 }}>
+            No published competitions in this category yet. Points will update automatically as competitions are finalized and published.
+          </p>
         )}
       </div>
-
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th style={{ width: 64 }}>Rank</th>
-              <th>{entityLabel}</th>
-              {data.competitions.map((c) => (
-                <th key={c.id} className="num">
-                  <Link to={`/results/${c.id}`} style={{ color: 'inherit' }}>{c.name}</Link>
-                </th>
-              ))}
-              <th className="num">Total Points</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.standings.map((row) => (
-              <tr key={row.teamId}>
-                <td style={{ fontWeight: 700 }}>{row.rank}</td>
-                <td style={{ fontWeight: 600 }}>{row.name}</td>
-                {data.competitions.map((c) => {
-                  const cell = row.competitionPoints?.[c.id];
-                  return (
-                    <td key={c.id} className="num mono">
-                      {cell ? (
-                        <strong>{cell.points}</strong>
-                      ) : (
-                        <span className="subtle">—</span>
-                      )}
-                    </td>
-                  );
-                })}
-                <td className="num mono" style={{ fontWeight: 700, fontSize: 15, color: 'var(--accent)' }}>
-                  {row.totalPoints}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {data.competitions.length === 0 && (
-        <p className="subtle" style={{ marginTop: 10, marginBottom: 0 }}>
-          No published competitions in this category yet. Points will update automatically as competitions are finalized and published.
-        </p>
-      )}
     </div>
   );
 }
