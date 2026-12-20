@@ -1,4 +1,4 @@
-import { validateFormula, evaluate, computeVariables, roundTo, EvaluationError } from '@tally/shared';
+import { validateFormula, evaluate, computeVariables, roundTo, EvaluationError, DEFAULT_GENERAL_AVERAGE_FORMULA } from '@tally/shared';
 import { catalogFor } from './competitions.js';
 
 /**
@@ -71,6 +71,8 @@ export async function computeTally(db, comp) {
     judges: comp.judges.map((j) => ({ number: j.number, name: j.name, submitted: j.submitted, submittedAt: j.submittedAt })),
     submittedCount: submittedJudges.length,
     judgeCount: comp.judgeCount,
+    incomplete: comp.judgeCount < 1 || submittedJudges.length < comp.judgeCount,
+    isDefaultFormula: (comp.formula || '').trim().toUpperCase() === DEFAULT_GENERAL_AVERAGE_FORMULA,
     computedAt: new Date().toISOString(),
   };
   if (!validation.valid) return { ...base, rows: [] };
@@ -101,7 +103,13 @@ export async function computeTally(db, comp) {
     let error = null;
     try {
       score = evaluate(validation.ast, values);
-      if (score === null) error = 'No submitted scores yet';
+      if (score === null) {
+        error = comp.judgeCount < 1
+          ? 'No judges configured'
+          : submittedJudges.length < comp.judgeCount
+            ? `Pending (${submittedJudges.length}/${comp.judgeCount} judges submitted)`
+            : 'No submitted scores yet';
+      }
     } catch (e) {
       if (!(e instanceof EvaluationError)) throw e;
       error = e.code === 'MISSING' ? `${e.message} (judge has not submitted)` : e.message;

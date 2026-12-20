@@ -12,6 +12,17 @@
 
 export const LIMITS = Object.freeze({ maxLength: 2000, maxTokens: 800, maxDepth: 40, maxArgs: 100 });
 
+/** System default General Average formula identifier (automatically adapts to N judges). */
+export const DEFAULT_GENERAL_AVERAGE_FORMULA = 'GENERAL_AVERAGE';
+
+/** Build human-readable arithmetic mean formula string for N configured judges: (J1 + ... + JN) / N */
+export function formatGeneralAverageExpression(judgeCount) {
+  const n = Number.isInteger(judgeCount) && judgeCount > 0 ? judgeCount : 0;
+  if (n === 0) return 'GENERAL_AVERAGE';
+  const terms = Array.from({ length: n }, (_, i) => `J${i + 1}`).join(' + ');
+  return `(${terms}) / ${n}`;
+}
+
 export class FormulaError extends Error {
   constructor(message, start = null, end = null) {
     super(message);
@@ -287,6 +298,15 @@ export function buildVariableCatalog({ judgeCount, criteria }) {
       vars.push({ name: `${code}_WEIGHT`, group: 'constant', criterion: code, label: `${c.name} · allocation %`, description: `Configured percentage allocation of ${c.name} (${c.weight}%)` });
     }
   }
+  vars.push({
+    name: DEFAULT_GENERAL_AVERAGE_FORMULA,
+    group: 'constant',
+    label: 'General Average (GA)',
+    description: n > 0
+      ? `Default arithmetic mean of all ${n} configured judges: ${formatGeneralAverageExpression(n)}`
+      : 'Default arithmetic mean of all configured judges (automatically divides by N)',
+  });
+  vars.push({ name: 'JUDGE_COUNT', group: 'constant', label: 'Configured judges (N)', description: `Total number of judges configured by the Admin (${n})` });
   vars.push({ name: 'JUDGES', group: 'constant', label: 'Submitted judges', description: 'Number of judges whose sheets are submitted' });
   return vars;
 }
@@ -476,7 +496,28 @@ export function computeVariables({ judgeCount, criteria }, sheets) {
     values[`${code}_MAX`] = Number(c.maxScore);
     if (c.weight !== null && c.weight !== undefined && c.weight !== '') values[`${code}_WEIGHT`] = Number(c.weight);
   }
-  values.JUDGES = (sheets ?? []).filter((s) => s.judgeNumber >= 1 && s.judgeNumber <= judgeCount).length;
+  const validJudgeCount = Number.isInteger(judgeCount) && judgeCount > 0 ? judgeCount : 0;
+  values.JUDGE_COUNT = validJudgeCount;
+  values.JUDGES = (sheets ?? []).filter((s) => s.judgeNumber >= 1 && s.judgeNumber <= validJudgeCount).length;
+
+  // General Average = (J1 + J2 + ... + JN) / N
+  // Requires all N configured judges to have valid submitted scores; never treats missing scores as 0;
+  // prevents division by zero when N = 0; avoids intermediate rounding.
+  if (validJudgeCount > 0 && codes.length > 0) {
+    let sumJudges = 0;
+    let allComplete = true;
+    for (let j = 1; j <= validJudgeCount; j++) {
+      const jVal = values[`J${j}`];
+      if (jVal === null || jVal === undefined) {
+        allComplete = false;
+        break;
+      }
+      sumJudges += jVal;
+    }
+    values[DEFAULT_GENERAL_AVERAGE_FORMULA] = allComplete ? sumJudges / validJudgeCount : null;
+  } else {
+    values[DEFAULT_GENERAL_AVERAGE_FORMULA] = null;
+  }
   return values;
 }
 

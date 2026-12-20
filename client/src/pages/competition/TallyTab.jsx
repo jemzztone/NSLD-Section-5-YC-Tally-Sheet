@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { RefreshCw, Printer, CheckCircle2, Globe } from 'lucide-react';
+import { DEFAULT_GENERAL_AVERAGE_FORMULA, formatGeneralAverageExpression } from '@tally/shared';
 import { Alert } from '../../components/Alert.jsx';
 import { ConfirmModal } from '../../components/ConfirmModal.jsx';
 import { api } from '../../api.js';
@@ -83,7 +84,13 @@ export function TallyTab({ comp, onUpdate }) {
         </div>
         <div className="row">
           {comp.status === 'open' && (
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => setConfirmFinalize(true)}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={busy || Boolean(tally?.incomplete)}
+              title={tally?.incomplete ? `Wait for all ${tally.judgeCount} configured judges to submit before finalizing` : undefined}
+              onClick={() => setConfirmFinalize(true)}
+            >
               <CheckCircle2 size={14} /> Finalize Results
             </button>
           )}
@@ -103,16 +110,23 @@ export function TallyTab({ comp, onUpdate }) {
         <div className="card">
           <div className="row-between" style={{ marginBottom: 14 }}>
             <div>
-              <div className="subtle">
-                {finalized ? 'Official Finalized Snapshot' : 'Provisional Live Tally (Admin Only)'}
-                {' · '}
-                {tally.submittedCount} of {tally.judgeCount} judge sheets submitted
+              <div className="row" style={{ gap: 8 }}>
+                <div className="subtle">
+                  {finalized ? 'Official Finalized Snapshot' : 'Provisional Live Tally (Admin Only)'}
+                  {' · '}
+                  {tally.submittedCount} of {tally.judgeCount} judge sheets submitted
+                </div>
+                {!finalized && tally.incomplete && (
+                  <span className="badge badge-finalized">Pending / Incomplete</span>
+                )}
               </div>
               <h2 style={{ marginTop: 2 }}>{comp.name} – Standings</h2>
             </div>
             {tally.formula && (
               <div className="mono subtle" style={{ fontSize: 12 }}>
-                Formula: {tally.formula}
+                Formula: {(tally.formula || '').trim().toUpperCase() === DEFAULT_GENERAL_AVERAGE_FORMULA
+                  ? `GA = ${formatGeneralAverageExpression(tally.judgeCount)}`
+                  : tally.formula}
               </div>
             )}
           </div>
@@ -171,7 +185,7 @@ export function TallyTab({ comp, onUpdate }) {
                       <td className="num mono" style={{ fontWeight: 700 }}>
                         {r.displayScore !== null && r.displayScore !== undefined
                           ? r.displayScore.toFixed(tally.decimalPlaces)
-                          : '—'}
+                          : (tally.incomplete ? <span className="subtle" style={{ fontWeight: 500 }}>Pending</span> : '—')}
                       </td>
                     </tr>
                   ))}

@@ -5,6 +5,7 @@ import {
 import {
   buildVariableCatalog, validateFormula, evaluate, computeVariables,
   FUNCTIONS, tokensToText, textToTokens, roundTo, EvaluationError,
+  DEFAULT_GENERAL_AVERAGE_FORMULA, formatGeneralAverageExpression,
 } from '@tally/shared';
 import { Alert } from './Alert.jsx';
 
@@ -130,6 +131,8 @@ export function FormulaEditor({ competition, disabled, onSave }) {
   };
   const avgAllJudgesExpr = allJudgeNames.length ? `avg(${allJudgeNames.join(', ')})` : '';
   const sumAllJudgesExpr = allJudgeNames.length ? `sum(${allJudgeNames.join(', ')})` : '';
+  const gaExpanded = formatGeneralAverageExpression(competition.judgeCount);
+  const isDefaultGA = formula.trim().toUpperCase() === DEFAULT_GENERAL_AVERAGE_FORMULA;
   const hasAllWeights = competition.criteria.length > 0 && competition.criteria.every((c) => c.weight !== null && c.weight !== undefined && c.weight !== '');
   const weightedExpr = hasAllWeights
     ? competition.criteria.map((c) => `(${c.code}_AVG / ${c.code}_MAX * ${c.code}_WEIGHT)`).join(' + ')
@@ -178,6 +181,18 @@ export function FormulaEditor({ competition, disabled, onSave }) {
           </div>
         </div>
 
+        {isDefaultGA && !noSetup && (
+          <div style={{ marginBottom: 14, padding: '10px 12px', borderRadius: 'var(--radius-sm)', background: 'rgba(14, 165, 233, 0.12)', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+            <div className="row-between" style={{ gap: 8 }}>
+              <span style={{ fontSize: 13 }}>
+                <strong>Default General Average Active:</strong>{' '}
+                <span className="mono">GA = {gaExpanded}</span>
+              </span>
+              <span className="badge badge-open">Auto-adjusts to N = {competition.judgeCount}</span>
+            </div>
+          </div>
+        )}
+
         {/* OPTION A: VISUAL FORMULA BUILDER */}
         {mode === 'builder' && (
           <div className="stack">
@@ -193,7 +208,15 @@ export function FormulaEditor({ competition, disabled, onSave }) {
                 <div className="op-grid">
                   <button
                     type="button"
-                    className="btn btn-accent btn-sm"
+                    className={`btn btn-sm ${isDefaultGA ? 'btn-primary' : 'btn-accent'}`}
+                    disabled={disabled}
+                    onClick={() => applyQuick(DEFAULT_GENERAL_AVERAGE_FORMULA)}
+                  >
+                    Default General Average ({gaExpanded})
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
                     disabled={disabled}
                     onClick={() => applyQuick(avgAllJudgesExpr)}
                   >

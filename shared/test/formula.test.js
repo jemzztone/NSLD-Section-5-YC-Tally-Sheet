@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   parse, tokenize, validateFormula, evaluate, buildVariableCatalog, computeVariables,
   tokensToText, textToTokens, format, roundTo, EvaluationError, FormulaError,
+  DEFAULT_GENERAL_AVERAGE_FORMULA, formatGeneralAverageExpression,
 } from '../formula/index.js';
 
 const config = {
@@ -173,5 +174,71 @@ describe('roundTo', () => {
     expect(roundTo(83.3349, 2)).toBe(83.33);
     expect(roundTo(-2.5, 0)).toBe(-3);
     expect(roundTo(0, 2)).toBe(0);
+  });
+});
+
+describe('default General Average (GENERAL_AVERAGE)', () => {
+  it('computes exact arithmetic mean for 3 judges (85, 90, 95 -> 90.00)', () => {
+    const cfg = { judgeCount: 3, criteria: [{ code: 'C1', name: 'Score', maxScore: 100 }] };
+    const cat = buildVariableCatalog(cfg);
+    const v = validateFormula(DEFAULT_GENERAL_AVERAGE_FORMULA, cat);
+    expect(v.valid).toBe(true);
+    const vals = computeVariables(cfg, [
+      { judgeNumber: 1, scores: { C1: 85 } },
+      { judgeNumber: 2, scores: { C1: 90 } },
+      { judgeNumber: 3, scores: { C1: 95 } },
+    ]);
+    expect(vals.JUDGE_COUNT).toBe(3);
+    expect(evaluate(v.ast, vals)).toBe(90);
+    expect(roundTo(evaluate(v.ast, vals), 2)).toBe(90);
+  });
+
+  it.each([
+    [2, [80, 90], 85],
+    [4, [80, 85, 90, 95], 87.5],
+    [5, [80, 82, 84, 86, 88], 84],
+  ])('dynamically adjusts divisor for N=%i judges', (n, scores, expected) => {
+    const cfg = { judgeCount: n, criteria: [{ code: 'C1', name: 'Score', maxScore: 100 }] };
+    const cat = buildVariableCatalog(cfg);
+    const v = validateFormula(DEFAULT_GENERAL_AVERAGE_FORMULA, cat);
+    const sheets = scores.map((s, idx) => ({ judgeNumber: idx + 1, scores: { C1: s } }));
+    const vals = computeVariables(cfg, sheets);
+    expect(evaluate(v.ast, vals)).toBeCloseTo(expected, 10);
+  });
+
+  it('returns null (Pending) when any configured judge has not submitted and never treats missing as 0', () => {
+    const cfg = { judgeCount: 3, criteria: [{ code: 'C1', name: 'Score', maxScore: 100 }] };
+    const vals = computeVariables(cfg, [
+      { judgeNumber: 1, scores: { C1: 90 } },
+      { judgeNumber: 2, scores: { C1: 95 } },
+    ]);
+    expect(vals.GENERAL_AVERAGE).toBeNull();
+  });
+
+  it('prevents division by zero when 0 judges are configured', () => {
+    const cfg = { judgeCount: 0, criteria: [{ code: 'C1', name: 'Score', maxScore: 100 }] };
+    const vals = computeVariables(cfg, []);
+    expect(vals.JUDGE_COUNT).toBe(0);
+    expect(vals.GENERAL_AVERAGE).toBeNull();
+  });
+
+  it('avoids intermediate rounding and formats expression dynamically', () => {
+    const cfg = {
+      judgeCount: 3,
+      criteria: [
+        { code: 'C1', name: 'A', maxScore: 50 },
+        { code: 'C2', name: 'B', maxScore: 50 },
+      ],
+    };
+    const vals = computeVariables(cfg, [
+      { judgeNumber: 1, scores: { C1: 40.333, C2: 40.333 } },
+      { judgeNumber: 2, scores: { C1: 40.333, C2: 40.333 } },
+      { judgeNumber: 3, scores: { C1: 40.334, C2: 40.334 } },
+    ]);
+    expect(vals.GENERAL_AVERAGE).toBeCloseTo((80.666 + 80.666 + 80.668) / 3, 10);
+    expect(roundTo(vals.GENERAL_AVERAGE, 2)).toBe(80.67);
+    expect(formatGeneralAverageExpression(0)).toBe('GENERAL_AVERAGE');
+    expect(formatGeneralAverageExpression(2)).toBe('(J1 + J2) / 2');
+    expect(formatGeneralAverageExpression(3)).toBe('(J1 + J2 + J3) / 3');
   });
 });
