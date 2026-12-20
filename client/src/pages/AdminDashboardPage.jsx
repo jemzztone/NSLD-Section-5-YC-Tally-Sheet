@@ -409,6 +409,8 @@ export function AdminDashboardPage() {
           ) : (
             <FacilitatorsSection
               facilitators={facilitators}
+              competitions={competitions}
+              manualEvents={manualEvents}
               onFacilitatorsChange={setFacilitators}
             />
           )

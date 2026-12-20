@@ -1,18 +1,29 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../db/pool.js';
-import { requireAdminOrFacilitator, actorOf } from '../middleware/auth.js';
-import { notFound, badRequest } from '../middleware/errors.js';
+import { requireAdmin, requireAdminOrFacilitator, actorOf } from '../middleware/auth.js';
+import { notFound, badRequest, HttpError } from '../middleware/errors.js';
 import { audit } from '../services/audit.js';
 import { ensureManualTallySchema } from '../services/manualTallySchema.js';
+import { ensureFacilitatorSchema } from '../services/facilitatorSchema.js';
 import { idParam } from './schemas.js';
 
 const router = Router();
 router.use(requireAdminOrFacilitator);
 router.use(async (req, res, next) => {
   await ensureManualTallySchema({ query });
+  if (req.session.role === 'facilitator') await ensureFacilitatorSchema({ query });
   next();
 });
+
+async function assertManualEventAccess(db, req, eventId) {
+  if (req.session.role === 'admin') return;
+  const { rows } = await db.query(
+    'SELECT 1 FROM facilitator_manual_events WHERE facilitator_id = $1 AND event_id = $2',
+    [req.session.facilitatorId, eventId],
+  );
+  if (!rows[0]) throw new HttpError(403, 'You are not assigned to this event');
+}
 
 const eventCreate = z.object({
   name: z.string().trim().min(1, 'Event name is required').max(160),
@@ -55,9 +66,28 @@ function mapEvent(row, scoreRows = []) {
 }
 
 router.get('/', async (req, res) => {
+  const isFac = req.session.role === 'facilitator';
   const [{ rows: events }, { rows: scores }] = await Promise.all([
-    query('SELECT * FROM manual_tally_events ORDER BY created_at ASC, id ASC'),
-    query('SELECT * FROM manual_tally_scores ORDER BY event_id ASC, team_id ASC'),
+    isFac
+      ? query(
+        `SELECT e.*
+           FROM manual_tally_events e
+           JOIN facilitator_manual_events fme ON fme.event_id = e.id
+          WHERE fme.facilitator_id = $1
+          ORDER BY e.created_at ASC, e.id ASC`,
+        [req.session.facilitatorId],
+      )
+      : query('SELECT * FROM manual_tally_events ORDER BY created_at ASC, id ASC'),
+    isFac
+      ? query(
+        `SELECT s.*
+           FROM manual_tally_scores s
+           JOIN facilitator_manual_events fme ON fme.event_id = s.event_id
+          WHERE fme.facilitator_id = $1
+          ORDER BY s.event_id ASC, s.team_id ASC`,
+        [req.session.facilitatorId],
+      )
+      : query('SELECT * FROM manual_tally_scores ORDER BY event_id ASC, team_id ASC'),
   ]);
   const byEvent = new Map();
   for (const s of scores) {
@@ -67,7 +97,7 @@ router.get('/', async (req, res) => {
   res.json(events.map((e) => mapEvent(e, byEvent.get(e.id) || [])));
 });
 
-router.post('/', async (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   const body = eventCreate.parse(req.body);
   const { rows } = await query(
     'INSERT INTO manual_tally_events (name, scope, published) VALUES ($1, $2, $3) RETURNING *',
@@ -79,6 +109,7 @@ router.post('/', async (req, res) => {
 
 router.patch('/:id', async (req, res) => {
   const id = idParam(req.params.id, 'manual tally event id');
+  await assertManualEventAccess({ query }, req, id);
   const body = eventUpdate.parse(req.body);
   const { rows: existing } = await query('SELECT * FROM manual_tally_events WHERE id = $1', [id]);
   if (!existing[0]) throw notFound('Manual tally event not found');
@@ -117,6 +148,7 @@ router.patch('/:id', async (req, res) => {
 
 router.put('/:id/scores', async (req, res) => {
   const id = idParam(req.params.id, 'manual tally event id');
+  await assertManualEventAccess({ query }, req, id);
   const { scores } = scoresPut.parse(req.body);
 
   const result = await withTransaction(async (client) => {
@@ -167,7 +199,7 @@ router.put('/:id/scores', async (req, res) => {
   res.json(result);
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   const id = idParam(req.params.id, 'manual tally event id');
   const { rows } = await query('DELETE FROM manual_tally_events WHERE id = $1 RETURNING id, name, scope', [id]);
   if (!rows[0]) throw notFound('Manual tally event not found');

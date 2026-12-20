@@ -4,7 +4,7 @@ import { Alert } from './Alert.jsx';
 import { ConfirmModal } from './ConfirmModal.jsx';
 import { api } from '../api.js';
 
-function ManualEventCard({ event, teams, onUpdated, onDeleted }) {
+function ManualEventCard({ event, teams, canManageEvents, onUpdated, onDeleted }) {
   const scopeTeams = teams.filter((t) => t.scope === event.scope);
   const [drafts, setDrafts] = useState(() => {
     const initial = {};
@@ -138,14 +138,16 @@ function ManualEventCard({ event, teams, onUpdated, onDeleted }) {
             {event.published ? <EyeOff size={14} /> : <Eye size={14} />}
             {event.published ? 'Hide' : 'Publish'}
           </button>
-          <button
-            type="button"
-            className="btn btn-danger-outline btn-sm"
-            onClick={() => setConfirmDelete(true)}
-            aria-label={`Delete ${event.name}`}
-          >
-            <Trash2 size={14} />
-          </button>
+          {canManageEvents && (
+            <button
+              type="button"
+              className="btn btn-danger-outline btn-sm"
+              onClick={() => setConfirmDelete(true)}
+              aria-label={`Delete ${event.name}`}
+            >
+              <Trash2 size={14} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -218,7 +220,7 @@ function ManualEventCard({ event, teams, onUpdated, onDeleted }) {
   );
 }
 
-export function ManualTallySection({ events, teams, onEventsChange }) {
+export function ManualTallySection({ events, teams, onEventsChange, canManageEvents = true }) {
   const [name, setName] = useState('');
   const [scope, setScope] = useState('team');
   const [creating, setCreating] = useState(false);
@@ -251,54 +253,58 @@ export function ManualTallySection({ events, teams, onEventsChange }) {
 
   return (
     <div className="stack">
-      <form className="card" onSubmit={onCreate}>
-        <h2 style={{ marginBottom: 4 }}>Add Non-Judged Event (Ball Games, Board Games, etc.)</h2>
-        <p className="subtle" style={{ marginTop: 0, marginBottom: 14 }}>
-          Create events with no judges and directly enter General Tally points per Team or Local Church.
-        </p>
+      {canManageEvents && (
+        <form className="card" onSubmit={onCreate}>
+          <h2 style={{ marginBottom: 4 }}>Add Non-Judged Event (Ball Games, Board Games, etc.)</h2>
+          <p className="subtle" style={{ marginTop: 0, marginBottom: 14 }}>
+            Create events with no judges and directly enter General Tally points per Team or Local Church.
+          </p>
 
-        {error && <Alert type="error">{error}</Alert>}
+          {error && <Alert type="error">{error}</Alert>}
 
-        <div className="grid-2" style={{ alignItems: 'end' }}>
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="manual-event-name">Event Name</label>
-            <input
-              id="manual-event-name"
-              type="text"
-              className="input"
-              required
-              maxLength={160}
-              placeholder="e.g. Basketball, Volleyball, Chess, Scrabble"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <div className="row" style={{ gap: 10, alignItems: 'flex-end' }}>
-            <div className="field" style={{ flex: 1, marginBottom: 0 }}>
-              <label htmlFor="manual-event-scope">Category</label>
-              <select
-                id="manual-event-scope"
-                className="select"
-                value={scope}
-                onChange={(e) => setScope(e.target.value)}
-              >
-                <option value="team">Per Team</option>
-                <option value="church">Per Local Church</option>
-              </select>
+          <div className="grid-2" style={{ alignItems: 'end' }}>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="manual-event-name">Event Name</label>
+              <input
+                id="manual-event-name"
+                type="text"
+                className="input"
+                required
+                maxLength={160}
+                placeholder="e.g. Basketball, Volleyball, Chess, Scrabble"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
             </div>
-            <button type="submit" className="btn btn-primary" disabled={creating || !name.trim()}>
-              <Plus size={15} /> {creating ? 'Adding…' : 'Add Event'}
-            </button>
+            <div className="row" style={{ gap: 10, alignItems: 'flex-end' }}>
+              <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+                <label htmlFor="manual-event-scope">Category</label>
+                <select
+                  id="manual-event-scope"
+                  className="select"
+                  value={scope}
+                  onChange={(e) => setScope(e.target.value)}
+                >
+                  <option value="team">Per Team</option>
+                  <option value="church">Per Local Church</option>
+                </select>
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={creating || !name.trim()}>
+                <Plus size={15} /> {creating ? 'Adding…' : 'Add Event'}
+              </button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      )}
 
       {events.length === 0 ? (
         <div className="card empty-state">
           <Gamepad2 size={34} />
-          <h3>No manual tally events yet</h3>
+          <h3>{canManageEvents ? 'No manual tally events yet' : 'No manual events assigned to you yet'}</h3>
           <p className="muted">
-            Add ball games, board games, or other non-judged events above to input General Tally points directly.
+            {canManageEvents
+              ? 'Add ball games, board games, or other non-judged events above to input General Tally points directly.'
+              : 'Ask an Administrator to assign your Manual Tally / Games events to your facilitator account.'}
           </p>
         </div>
       ) : (
@@ -308,6 +314,7 @@ export function ManualTallySection({ events, teams, onEventsChange }) {
               key={ev.id}
               event={ev}
               teams={teams}
+              canManageEvents={canManageEvents}
               onUpdated={handleUpdated}
               onDeleted={handleDeleted}
             />

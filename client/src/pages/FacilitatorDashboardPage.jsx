@@ -146,6 +146,7 @@ export function FacilitatorDashboardPage() {
                 events={manualEvents}
                 teams={teams}
                 onEventsChange={setManualEvents}
+                canManageEvents={false}
               />
             )}
 
@@ -153,8 +154,8 @@ export function FacilitatorDashboardPage() {
               competitions.length === 0 ? (
                 <div className="card empty-state">
                   <Users size={34} />
-                  <h3>No competitions yet</h3>
-                  <p className="muted">Ask an Administrator to create a competition first before adding contestants.</p>
+                  <h3>No competitions assigned to you yet</h3>
+                  <p className="muted">Ask an Administrator to assign your competitions to your facilitator account.</p>
                 </div>
               ) : (
                 <div className="stack">

@@ -1,21 +1,38 @@
 import { Router } from 'express';
 import { validateFormula, DEFAULT_GENERAL_AVERAGE_FORMULA, effectiveRankPoints } from '@tally/shared';
 import { query, withTransaction } from '../db/pool.js';
-import { badRequest, conflict, notFound } from '../middleware/errors.js';
+import { badRequest, conflict, notFound, HttpError } from '../middleware/errors.js';
 import { requireAdmin, requireAdminOrFacilitator, actorOf, generateAccessCode, hashAccessCode } from '../middleware/auth.js';
 import { loadCompetition, catalogFor, mapCompetition } from '../services/competitions.js';
+import { ensureFacilitatorSchema } from '../services/facilitatorSchema.js';
 import { checkConfiguration } from '../services/readiness.js';
 import { computeTally } from '../services/tally.js';
 import { audit } from '../services/audit.js';
 import * as S from './schemas.js';
 
 const router = Router();
-// Facilitators may only view competitions list/details and manage contestants; all other routes require Admin.
-router.use((req, res, next) => {
-  const isReadComp = req.method === 'GET' && (req.path === '/' || /^\/\d+$/.test(req.path));
-  const isContestants = /^\/\d+\/contestants(\/.*)?$/.test(req.path);
-  if (isReadComp || isContestants) return requireAdminOrFacilitator(req, res, next);
-  return requireAdmin(req, res, next);
+// Facilitators may only view/manage contestants for competitions explicitly assigned to them; all other routes require Admin.
+router.use(async (req, res, next) => {
+  const isList = req.method === 'GET' && req.path === '/';
+  const singleMatch = /^\/(\d+)(\/contestants(?:\/.*)?)?$/.exec(req.path);
+  const isAllowedSingle = Boolean(singleMatch && (singleMatch[2] || req.method === 'GET'));
+
+  if (!isList && !isAllowedSingle) return requireAdmin(req, res, next);
+  return requireAdminOrFacilitator(req, res, async (err) => {
+    if (err) return next(err);
+    if (req.session.role === 'facilitator') {
+      await ensureFacilitatorSchema({ query });
+      if (singleMatch) {
+        const compId = S.idParam(singleMatch[1]);
+        const { rows } = await query(
+          'SELECT 1 FROM facilitator_competitions WHERE facilitator_id = $1 AND competition_id = $2',
+          [req.session.facilitatorId, compId],
+        );
+        if (!rows[0]) return next(new HttpError(403, 'You are not assigned to this competition'));
+      }
+    }
+    return next();
+  });
 });
 
 const FINAL = new Set(['finalized', 'published']);
@@ -51,12 +68,25 @@ const mutate = (req, fn) => withTransaction(async (db) => {
 /* ---------------- Competitions ---------------- */
 
 router.get('/', async (req, res) => {
-  const { rows } = await query(`
-    SELECT c.*,
-      (SELECT count(*)::int FROM criteria WHERE competition_id = c.id) AS criteria_count,
-      (SELECT count(*)::int FROM contestants WHERE competition_id = c.id) AS contestant_count,
-      (SELECT count(*)::int FROM judges WHERE competition_id = c.id AND submitted_at IS NOT NULL) AS submitted_count
-    FROM competitions c ORDER BY c.created_at DESC, c.id DESC`);
+  const isFac = req.session.role === 'facilitator';
+  const { rows } = isFac
+    ? await query(
+      `SELECT c.*,
+        (SELECT count(*)::int FROM criteria WHERE competition_id = c.id) AS criteria_count,
+        (SELECT count(*)::int FROM contestants WHERE competition_id = c.id) AS contestant_count,
+        (SELECT count(*)::int FROM judges WHERE competition_id = c.id AND submitted_at IS NOT NULL) AS submitted_count
+      FROM competitions c
+      JOIN facilitator_competitions fc ON fc.competition_id = c.id
+      WHERE fc.facilitator_id = $1
+      ORDER BY c.created_at DESC, c.id DESC`,
+      [req.session.facilitatorId],
+    )
+    : await query(`
+      SELECT c.*,
+        (SELECT count(*)::int FROM criteria WHERE competition_id = c.id) AS criteria_count,
+        (SELECT count(*)::int FROM contestants WHERE competition_id = c.id) AS contestant_count,
+        (SELECT count(*)::int FROM judges WHERE competition_id = c.id AND submitted_at IS NOT NULL) AS submitted_count
+      FROM competitions c ORDER BY c.created_at DESC, c.id DESC`);
   res.json(rows.map((r) => ({
     ...mapCompetition(r),
     criteriaCount: r.criteria_count, contestantCount: r.contestant_count, submittedCount: r.submitted_count,
