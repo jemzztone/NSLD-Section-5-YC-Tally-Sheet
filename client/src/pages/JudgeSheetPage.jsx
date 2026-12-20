@@ -158,6 +158,56 @@ export function JudgeSheetPage() {
 
   const readOnly = sheet?.judge.submitted || sheet?.competition.status !== 'open';
   const progressPct = totalContestants > 0 ? Math.round((submittedCount / totalContestants) * 100) : 0;
+  const completed = Boolean(sheet && (sheet.judge.submitted || (!current && totalContestants > 0)));
+
+  // Build private summary of ONLY this judge's submitted scores once their sheet is completed.
+  const summaryRows = (() => {
+    if (!completed || !sheet) return [];
+    const scoreMap = new Map();
+    for (const s of sheet.scores || []) {
+      scoreMap.set(cellKey(s.contestantId, s.criterionId), Number(s.value));
+    }
+    const rows = sheet.contestants.map((ct, idx) => {
+      let total = 0;
+      let complete = sheet.criteria.length > 0;
+      const byCriterion = {};
+      for (const cr of sheet.criteria) {
+        const v = scoreMap.get(cellKey(ct.id, cr.id));
+        if (v === undefined || !Number.isFinite(v)) {
+          byCriterion[cr.id] = null;
+          complete = false;
+        } else {
+          byCriterion[cr.id] = v;
+          total += v;
+        }
+      }
+      return {
+        contestant: ct,
+        order: idx,
+        byCriterion,
+        total: complete ? total : null,
+      };
+    });
+    rows.sort((a, b) => {
+      if (a.total === null && b.total === null) return a.order - b.order;
+      if (a.total === null) return 1;
+      if (b.total === null) return -1;
+      return b.total - a.total || a.order - b.order;
+    });
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].total === null) {
+        rows[i].rank = null;
+      } else if (i > 0 && rows[i].total === rows[i - 1].total) {
+        rows[i].rank = rows[i - 1].rank;
+      } else {
+        rows[i].rank = i + 1;
+      }
+    }
+    return rows;
+  })();
+  const summaryMaxTotal = sheet
+    ? sheet.criteria.reduce((acc, cr) => acc + Number(cr.maxScore), 0)
+    : 0;
 
   return (
     <Layout narrow>
@@ -198,16 +248,85 @@ export function JudgeSheetPage() {
           {error && <Alert type="error">{error}</Alert>}
 
           {/* Completed State */}
-          {sheet.judge.submitted || (!current && totalContestants > 0) ? (
-            <div className="card empty-state">
-              <CheckCircle2 size={38} style={{ color: 'var(--success)' }} />
-              <h2>All {entryLabel}s Submitted</h2>
-              <p className="muted" style={{ maxWidth: 380, margin: '0 auto 8px' }}>
-                Thank you, Judge {sheet.judge.number}. All {totalContestants} {entryLabel.toLowerCase()} scores have been recorded and locked for official tallying.
-              </p>
-              {sheet.judge.submittedAt && (
-                <div className="subtle">Completed {new Date(sheet.judge.submittedAt).toLocaleString()}</div>
-              )}
+          {completed ? (
+            <div className="stack">
+              <div className="card empty-state">
+                <CheckCircle2 size={38} style={{ color: 'var(--success)' }} />
+                <h2>All {entryLabel}s Submitted</h2>
+                <p className="muted" style={{ maxWidth: 420, margin: '0 auto 8px' }}>
+                  Thank you, Judge {sheet.judge.number}. All {totalContestants} {entryLabel.toLowerCase()} scores have been recorded and locked for official tallying.
+                </p>
+                {sheet.judge.submittedAt && (
+                  <div className="subtle">Completed {new Date(sheet.judge.submittedAt).toLocaleString()}</div>
+                )}
+              </div>
+
+              {/* Private Judging Summary (visible only to this judge) */}
+              <div className="card">
+                <div className="row-between" style={{ marginBottom: 12, gap: 8 }}>
+                  <div>
+                    <h2 style={{ marginBottom: 2 }}>
+                      Your Judging Summary (Judge {sheet.judge.number}{sheet.judge.name ? ` · ${sheet.judge.name}` : ''})
+                    </h2>
+                    <p className="subtle" style={{ margin: 0 }}>
+                      <Lock size={12} style={{ verticalAlign: '-1px', marginRight: 4 }} />
+                      Private to you — only your submitted scores are shown. Other judges&apos; scores remain confidential.
+                    </p>
+                  </div>
+                  <span className="badge badge-published">Locked</span>
+                </div>
+
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th style={{ width: 60 }}>Rank</th>
+                        <th>{entryLabel}</th>
+                        {sheet.criteria.map((cr) => (
+                          <th key={cr.id} className="num">
+                            {cr.code}
+                            <div style={{ fontWeight: 400, textTransform: 'none', fontSize: 11 }}>
+                              {cr.name} (/{cr.maxScore})
+                            </div>
+                          </th>
+                        ))}
+                        <th className="num">
+                          Total
+                          <div style={{ fontWeight: 400, textTransform: 'none', fontSize: 11 }}>
+                            /{Number(summaryMaxTotal.toFixed(2))}
+                          </div>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summaryRows.map((row) => (
+                        <tr key={row.contestant.id}>
+                          <td className="mono" style={{ fontWeight: 700 }}>
+                            {row.rank ? `#${row.rank}` : '—'}
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: 500 }}>{row.contestant.name}</div>
+                            {row.contestant.affiliation && (
+                              <div className="subtle" style={{ fontSize: 12 }}>{row.contestant.affiliation}</div>
+                            )}
+                          </td>
+                          {sheet.criteria.map((cr) => {
+                            const val = row.byCriterion[cr.id];
+                            return (
+                              <td key={cr.id} className="num mono">
+                                {val !== null && val !== undefined ? Number(val.toFixed(2)) : '—'}
+                              </td>
+                            );
+                          })}
+                          <td className="num mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>
+                            {row.total !== null ? Number(row.total.toFixed(2)) : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           ) : sheet.competition.status !== 'open' ? (
             <Alert type="warning" title="Judging is closed">
