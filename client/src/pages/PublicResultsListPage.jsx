@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Trophy, ArrowRight, Flag, Building2, Printer, ListChecks } from 'lucide-react';
+import { Trophy, ArrowLeft, ArrowRight, Flag, Building2, Printer, ListChecks } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { api } from '../api.js';
@@ -109,8 +109,13 @@ export function PublicResultsListPage() {
   const churchEvents = items.filter((c) => c.scope === 'church');
 
   return (
-    <Layout hideLogin>
+    <Layout>
       <div className="stack">
+        <div className="no-print">
+          <Link to="/" className="btn btn-ghost btn-sm">
+            <ArrowLeft size={15} /> Back to Home
+          </Link>
+        </div>
         <div>
           <h1>General Tally Sheet &amp; Results</h1>
           <p className="muted" style={{ marginBottom: 0 }}>

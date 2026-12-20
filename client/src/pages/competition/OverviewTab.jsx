@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
-  Save, Radio, LockOpen, CheckCircle2, Globe, EyeOff, RotateCcw, Trash2, History, XCircle, Plus, X,
+  Save, Radio, LockOpen, CheckCircle2, Globe, EyeOff, RotateCcw, Trash2, XCircle, Plus, X,
 } from 'lucide-react';
 import { Alert } from '../../components/Alert.jsx';
 import { ConfirmModal } from '../../components/ConfirmModal.jsx';
@@ -26,15 +26,6 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
   const [err, setErr] = useState(null);
   const [modal, setModal] = useState(null); // { action, title, message, label, danger }
   const [busy, setBusy] = useState(false);
-  const [audit, setAudit] = useState([]);
-
-  useEffect(() => {
-    let active = true;
-    api.get(`/competitions/${comp.id}/audit`)
-      .then((rows) => { if (active) setAudit(rows); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [comp.id, comp.updatedAt]);
 
   const finalized = comp.status === 'finalized' || comp.status === 'published';
   const scoringLocked = finalized || comp.configLocked;
@@ -421,35 +412,6 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
           </button>
         </div>
       </form>
-
-      {/* Audit log */}
-      {audit.length > 0 && (
-        <div className="card">
-          <h3 className="row" style={{ gap: 6, marginBottom: 10 }}>
-            <History size={16} /> Audit Log
-          </h3>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Actor</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {audit.slice(0, 20).map((a) => (
-                  <tr key={a.id}>
-                    <td className="subtle" style={{ whiteSpace: 'nowrap' }}>{new Date(a.createdAt).toLocaleString()}</td>
-                    <td className="mono" style={{ fontSize: 13 }}>{a.actor}</td>
-                    <td style={{ fontSize: 13 }}>{a.action}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
       <ConfirmModal
         open={Boolean(modal)}

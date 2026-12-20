@@ -2,7 +2,7 @@ import { Link, NavLink, useNavigate } from 'react-router';
 import { ClipboardCheck, Trophy, Shield, UserCheck, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
-export function Layout({ children, narrow = false, hideLogin = false }) {
+export function Layout({ children, narrow = false }) {
   const { session, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -15,7 +15,7 @@ export function Layout({ children, narrow = false, hideLogin = false }) {
     <div className="app-shell">
       <header className="topbar no-print">
         <div className="container topbar-inner">
-          <Link to={hideLogin && !session.role ? '/results' : '/'} className="brand">
+          <Link to="/" className="brand">
             <span className="brand-mark" aria-hidden="true">
               <ClipboardCheck size={18} />
             </span>
@@ -45,7 +45,7 @@ export function Layout({ children, narrow = false, hideLogin = false }) {
               </NavLink>
             )}
 
-            {!session.role && !hideLogin && (
+            {!session.role && (
               <>
                 <NavLink to="/judge/login" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
                   <UserCheck size={16} />
