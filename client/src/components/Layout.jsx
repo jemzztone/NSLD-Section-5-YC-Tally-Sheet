@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
-import { Trophy, Shield, UserCheck, LogOut, WifiOff } from 'lucide-react';
+import { Trophy, Shield, UserCheck, Users, LogOut, WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function Layout({ children, narrow = false }) {
@@ -84,6 +84,13 @@ export function Layout({ children, narrow = false }) {
               </NavLink>
             )}
 
+            {session.role === 'facilitator' && (
+              <NavLink to="/facilitator" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+                <Users size={16} />
+                <span>Facilitator</span>
+              </NavLink>
+            )}
+
             {session.role === 'judge' && (
               <NavLink to="/judge" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
                 <UserCheck size={16} />
@@ -96,6 +103,10 @@ export function Layout({ children, narrow = false }) {
                 <NavLink to="/judge/login" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
                   <UserCheck size={16} />
                   <span>Judge</span>
+                </NavLink>
+                <NavLink to="/facilitator/login" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+                  <Users size={16} />
+                  <span>Facilitator</span>
                 </NavLink>
                 <NavLink to="/admin/login" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
                   <Shield size={16} />

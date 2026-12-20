@@ -40,6 +40,12 @@ export function AuthProvider({ children }) {
     return me;
   };
 
+  const loginFacilitator = async (username, password) => {
+    const me = await api.post('/auth/facilitator/login', { username, password });
+    setSession(me);
+    return me;
+  };
+
   const loginJudge = async (code) => {
     const me = await api.post('/auth/judge/login', { code });
     setSession(me);
@@ -52,7 +58,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, loading, refresh, loginAdmin, loginJudge, logout }}>
+    <AuthContext.Provider value={{ session, loading, refresh, loginAdmin, loginFacilitator, loginJudge, logout }}>
       {children}
     </AuthContext.Provider>
   );

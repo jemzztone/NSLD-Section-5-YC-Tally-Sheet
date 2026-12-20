@@ -6,13 +6,15 @@ import { StatusBadge, LockedBadge } from '../components/StatusBadge.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { ManualTallySection } from '../components/ManualTallySection.jsx';
+import { FacilitatorsSection } from '../components/FacilitatorsSection.jsx';
 import { api } from '../api.js';
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
-  const [section, setSection] = useState('competitions'); // competitions | manual | delegations
+  const [section, setSection] = useState('competitions'); // competitions | manual | delegations | facilitators
   const [competitions, setCompetitions] = useState([]);
   const [manualEvents, setManualEvents] = useState([]);
+  const [facilitators, setFacilitators] = useState([]);
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -27,12 +29,13 @@ export function AdminDashboardPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.get('/competitions'), api.get('/teams'), api.get('/manual-tally')])
-      .then(([comps, tms, manuals]) => {
+    Promise.all([api.get('/competitions'), api.get('/teams'), api.get('/manual-tally'), api.get('/facilitators')])
+      .then(([comps, tms, manuals, facs]) => {
         if (!active) return;
         setCompetitions(comps);
         setTeams(tms);
         setManualEvents(manuals);
+        setFacilitators(facs);
       })
       .catch((e) => { if (active) setError(e.message || 'Failed to load data'); })
       .finally(() => { if (active) setLoading(false); });
@@ -138,6 +141,16 @@ export function AdminDashboardPage() {
           >
             <Flag size={15} />
             Teams &amp; Local Churches ({teams.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'facilitators'}
+            className={`tab${section === 'facilitators' ? ' active' : ''}`}
+            onClick={() => setSection('facilitators')}
+          >
+            <Users size={15} />
+            Facilitators ({facilitators.length})
           </button>
         </div>
 
@@ -387,6 +400,17 @@ export function AdminDashboardPage() {
               )}
             </div>
           </div>
+          )
+        )}
+
+        {section === 'facilitators' && (
+          loading ? (
+            <div className="card empty-state"><span className="spinner" /></div>
+          ) : (
+            <FacilitatorsSection
+              facilitators={facilitators}
+              onFacilitatorsChange={setFacilitators}
+            />
           )
         )}
 

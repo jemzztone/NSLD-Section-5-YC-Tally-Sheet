@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { query } from '../db/pool.js';
+import { ensureFacilitatorSchema } from '../services/facilitatorSchema.js';
 import { HttpError } from './errors.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
@@ -59,6 +60,13 @@ export async function loadSession(req, res, next) {
       if (a && a.password_hash && a.password_hash.slice(0, 16) === s.v) {
         req.session = { role: 'admin', adminId: a.id, username: a.username };
       }
+    } else if (s.role === 'facilitator') {
+      await ensureFacilitatorSchema({ query });
+      const { rows } = await query('SELECT id, username, name, password_hash FROM facilitators WHERE id = $1', [s.sub]);
+      const f = rows[0];
+      if (f && f.password_hash && f.password_hash.slice(0, 16) === s.v) {
+        req.session = { role: 'facilitator', facilitatorId: f.id, username: f.username, name: f.name };
+      }
     } else if (s.role === 'judge') {
       const { rows } = await query(
         `SELECT j.id, j.judge_number, j.name, j.competition_id, j.access_code_hash
@@ -82,6 +90,13 @@ export function requireAdmin(req, res, next) {
   next();
 }
 
+export function requireAdminOrFacilitator(req, res, next) {
+  if (req.session?.role !== 'admin' && req.session?.role !== 'facilitator') {
+    return next(new HttpError(401, 'Admin or Facilitator sign-in required'));
+  }
+  next();
+}
+
 export function requireJudge(req, res, next) {
   if (req.session?.role !== 'judge') return next(new HttpError(401, 'Judge sign-in required'));
   next();
@@ -89,6 +104,7 @@ export function requireJudge(req, res, next) {
 
 export function actorOf(req) {
   if (req.session?.role === 'admin') return `admin:${req.session.username}`;
+  if (req.session?.role === 'facilitator') return `facilitator:${req.session.username}`;
   if (req.session?.role === 'judge') return `judge:${req.session.judgeNumber}`;
   return 'system';
 }

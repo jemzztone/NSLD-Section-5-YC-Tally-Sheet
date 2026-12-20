@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { validateFormula, DEFAULT_GENERAL_AVERAGE_FORMULA, effectiveRankPoints } from '@tally/shared';
 import { query, withTransaction } from '../db/pool.js';
 import { badRequest, conflict, notFound } from '../middleware/errors.js';
-import { requireAdmin, actorOf, generateAccessCode, hashAccessCode } from '../middleware/auth.js';
+import { requireAdmin, requireAdminOrFacilitator, actorOf, generateAccessCode, hashAccessCode } from '../middleware/auth.js';
 import { loadCompetition, catalogFor, mapCompetition } from '../services/competitions.js';
 import { checkConfiguration } from '../services/readiness.js';
 import { computeTally } from '../services/tally.js';
@@ -10,7 +10,13 @@ import { audit } from '../services/audit.js';
 import * as S from './schemas.js';
 
 const router = Router();
-router.use(requireAdmin);
+// Facilitators may only view competitions list/details and manage contestants; all other routes require Admin.
+router.use((req, res, next) => {
+  const isReadComp = req.method === 'GET' && (req.path === '/' || /^\/\d+$/.test(req.path));
+  const isContestants = /^\/\d+\/contestants(\/.*)?$/.test(req.path);
+  if (isReadComp || isContestants) return requireAdminOrFacilitator(req, res, next);
+  return requireAdmin(req, res, next);
+});
 
 const FINAL = new Set(['finalized', 'published']);
 

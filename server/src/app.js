@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.js';
 import competitionRoutes from './routes/competitions.js';
 import teamRoutes from './routes/teams.js';
 import manualTallyRoutes from './routes/manualTally.js';
+import facilitatorRoutes from './routes/facilitators.js';
 import judgeRoutes from './routes/judge.js';
 import publicRoutes from './routes/public.js';
 
@@ -54,6 +55,7 @@ export function createApp() {
   api.use('/competitions', competitionRoutes);
   api.use('/teams', teamRoutes);
   api.use('/manual-tally', manualTallyRoutes);
+  api.use('/facilitators', facilitatorRoutes);
   api.use('/judge', judgeRoutes);
   api.use('/public', publicRoutes);
   api.use(notFoundHandler);

@@ -5,6 +5,8 @@ import { AdminLoginPage } from './pages/AdminLoginPage.jsx';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.jsx';
 import { AdminCompetitionPage } from './pages/AdminCompetitionPage.jsx';
 import { PrintSheetPage } from './pages/PrintSheetPage.jsx';
+import { FacilitatorLoginPage } from './pages/FacilitatorLoginPage.jsx';
+import { FacilitatorDashboardPage } from './pages/FacilitatorDashboardPage.jsx';
 import { JudgeLoginPage } from './pages/JudgeLoginPage.jsx';
 import { JudgeSheetPage } from './pages/JudgeSheetPage.jsx';
 import { PublicResultsListPage } from './pages/PublicResultsListPage.jsx';
@@ -45,6 +47,12 @@ export function App() {
           <Route
             path="/admin/competitions/:id/print/sheet/:judgeId?"
             element={<RequireRole role="admin" loginPath="/admin/login"><PrintSheetPage /></RequireRole>}
+          />
+
+          <Route path="/facilitator/login" element={<FacilitatorLoginPage />} />
+          <Route
+            path="/facilitator"
+            element={<RequireRole role="facilitator" loginPath="/facilitator/login"><FacilitatorDashboardPage /></RequireRole>}
           />
 
           <Route path="/judge/login" element={<JudgeLoginPage />} />

@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { query } from '../db/pool.js';
+import { ensureFacilitatorSchema } from '../services/facilitatorSchema.js';
 import { HttpError } from '../middleware/errors.js';
 import { setSession, clearSession, hashAccessCode, normalizeAccessCode } from '../middleware/auth.js';
 
@@ -32,6 +33,20 @@ router.post('/admin/login', loginLimiter, async (req, res) => {
   res.json({ role: 'admin', username: admin.username });
 });
 
+router.post('/facilitator/login', loginLimiter, async (req, res) => {
+  await ensureFacilitatorSchema({ query });
+  const { username, password } = z.object({
+    username: z.string().trim().min(1).max(60),
+    password: z.string().min(1).max(200),
+  }).parse(req.body);
+  const { rows } = await query('SELECT id, username, name, password_hash FROM facilitators WHERE username = $1', [username]);
+  const fac = rows[0];
+  const ok = await bcrypt.compare(password, fac?.password_hash ?? DUMMY_HASH);
+  if (!fac || !ok) throw new HttpError(401, 'Incorrect username or password');
+  setSession(res, { role: 'facilitator', sub: fac.id, v: fac.password_hash.slice(0, 16) });
+  res.json({ role: 'facilitator', username: fac.username, name: fac.name });
+});
+
 router.post('/judge/login', loginLimiter, async (req, res) => {
   const { code } = z.object({ code: z.string().trim().min(4).max(40) }).parse(req.body);
   if (normalizeAccessCode(code).length !== 8) throw new HttpError(401, 'Invalid access code');
@@ -57,6 +72,7 @@ router.get('/me', (req, res) => {
   const s = req.session;
   if (!s) return res.json({ role: null });
   if (s.role === 'admin') return res.json({ role: 'admin', username: s.username });
+  if (s.role === 'facilitator') return res.json({ role: 'facilitator', username: s.username, name: s.name });
   return res.json({ role: 'judge', judgeNumber: s.judgeNumber, judgeName: s.judgeName, competitionId: s.competitionId });
 });
 

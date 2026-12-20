@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db/pool.js';
-import { requireAdmin, actorOf } from '../middleware/auth.js';
+import { requireAdminOrFacilitator, actorOf } from '../middleware/auth.js';
 import { notFound } from '../middleware/errors.js';
 import { audit } from '../services/audit.js';
 import { idParam } from './schemas.js';
 
 const router = Router();
-router.use(requireAdmin);
+router.use(requireAdminOrFacilitator);
 
 const teamCreate = z.object({
   name: z.string().trim().min(1, 'Name is required').max(160),
