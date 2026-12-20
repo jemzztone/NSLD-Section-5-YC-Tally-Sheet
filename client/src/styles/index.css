@@ -1179,6 +1179,135 @@ tr:last-child td { border-bottom: none; }
   .score-slider-row { gap: 10px; }
 }
 
+/* Maximum Impact Conference Theme Hero */
+.theme-hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(32px, 6vw, 64px) clamp(18px, 4vw, 36px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(255, 106, 0, 0.20), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 20% 10%, rgba(56, 189, 248, 0.16), transparent 65%),
+    rgba(15, 22, 54, 0.86);
+  border-color: rgba(255, 138, 43, 0.34);
+  box-shadow: var(--shadow), 0 0 40px rgba(255, 106, 0, 0.14);
+}
+
+.theme-hero-inner {
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.theme-hero-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.theme-hero-logo {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 138, 43, 0.55);
+  box-shadow: 0 8px 28px rgba(255, 106, 0, 0.30);
+}
+
+.theme-lockup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 6px 0 22px;
+  user-select: none;
+}
+
+.theme-word-maximum {
+  font-family: 'Pirata One', Georgia, serif;
+  font-size: clamp(2.8rem, 8.5vw, 5.4rem);
+  line-height: 0.85;
+  color: #ffffff;
+  transform: rotate(-7deg) translateY(0.18em);
+  z-index: 2;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.65),
+    0 2px 0 rgba(15, 23, 42, 0.9);
+}
+
+.theme-word-impact {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: clamp(4.6rem, 16vw, 10.5rem);
+  line-height: 0.84;
+  letter-spacing: -0.02em;
+  color: #ff6a00;
+  background: linear-gradient(180deg, #ff851b 0%, #ff5e00 65%, #e64a00 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 10px 28px rgba(255, 94, 0, 0.38));
+  z-index: 1;
+}
+
+.theme-tagline {
+  font-family: 'Permanent Marker', 'Fredoka', cursive;
+  font-size: clamp(0.95rem, 2.8vw, 1.55rem);
+  letter-spacing: 0.08em;
+  color: #ffd7ba;
+  margin-top: 10px;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
+}
+
+.theme-lead {
+  max-width: 540px;
+  color: var(--text-muted);
+  font-size: 16px;
+  margin: 0 auto 22px;
+}
+
+.theme-hero-cta {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.event-info-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.event-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.event-icon-orange {
+  background: rgba(255, 106, 0, 0.18);
+  border: 1px solid rgba(255, 138, 43, 0.4);
+  color: #fb923c;
+}
+.event-icon-sky {
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #38bdf8;
+}
+.event-icon-gold {
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fbbf24;
+}
+
 /* Print (clean light mode for paper score sheets & reports) */
 @media print {
   :root {
