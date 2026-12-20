@@ -28,7 +28,7 @@ router.post('/admin/login', loginLimiter, async (req, res) => {
   const admin = rows[0];
   const ok = await bcrypt.compare(password, admin?.password_hash ?? DUMMY_HASH);
   if (!admin || !ok) throw new HttpError(401, 'Incorrect username or password');
-  setSession(res, { role: 'admin', sub: admin.id });
+  setSession(res, { role: 'admin', sub: admin.id, v: admin.password_hash.slice(0, 16) });
   res.json({ role: 'admin', username: admin.username });
 });
 

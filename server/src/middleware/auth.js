@@ -53,8 +53,12 @@ export async function loadSession(req, res, next) {
   if (!s) return next();
   try {
     if (s.role === 'admin') {
-      const { rows } = await query('SELECT id, username FROM admins WHERE id = $1', [s.sub]);
-      if (rows[0]) req.session = { role: 'admin', adminId: rows[0].id, username: rows[0].username };
+      const { rows } = await query('SELECT id, username, password_hash FROM admins WHERE id = $1', [s.sub]);
+      const a = rows[0];
+      // Changing an admin password invalidates existing admin sessions.
+      if (a && a.password_hash && a.password_hash.slice(0, 16) === s.v) {
+        req.session = { role: 'admin', adminId: a.id, username: a.username };
+      }
     } else if (s.role === 'judge') {
       const { rows } = await query(
         `SELECT j.id, j.judge_number, j.name, j.competition_id, j.access_code_hash
