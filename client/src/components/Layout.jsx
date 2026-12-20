@@ -106,13 +106,6 @@ export function Layout({ children, narrow = false }) {
           {children}
         </div>
       </main>
-
-      <footer className="footer no-print">
-        <div className="container row-between">
-          <span>NSLD Section 5 – Youth Conference Tally Sheet</span>
-          <span>Judging &amp; Competition Tallying System</span>
-        </div>
-      </footer>
     </div>
   );
 }
