@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Trophy, Crown, Medal, Award, ArrowLeft, ArrowRight, Flag, Building2, Printer, ListChecks } from 'lucide-react';
+import { Trophy, Crown, Medal, Award, ArrowLeft, Flag, Building2, Printer } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -152,27 +152,19 @@ function GeneralTallyTable({ title, subtitle, entityLabel, data, canPrint }) {
 export function PublicResultsListPage() {
   const { session } = useAuth();
   const isAdmin = session.role === 'admin';
-  const [tab, setTab] = useState('team'); // team | church | events
+  const [tab, setTab] = useState('team'); // team | church
   const [tally, setTally] = useState(null);
-  const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.get('/public/general-tally'), api.get('/public/results')])
-      .then(([gt, res]) => {
-        if (!active) return;
-        setTally(gt);
-        setItems(res);
-      })
+    api.get('/public/general-tally')
+      .then((gt) => { if (active) setTally(gt); })
       .catch((e) => { if (active) setError(e.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
-
-  const teamEvents = items.filter((c) => c.scope !== 'church');
-  const churchEvents = items.filter((c) => c.scope === 'church');
 
   return (
     <Layout>
@@ -210,16 +202,6 @@ export function PublicResultsListPage() {
             <Building2 size={15} />
             Local Church Standing
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'events'}
-            className={`tab${tab === 'events' ? ' active' : ''}`}
-            onClick={() => setTab('events')}
-          >
-            <ListChecks size={15} />
-            Published Competitions ({items.length})
-          </button>
         </div>
 
         {error && <Alert type="error">{error}</Alert>}
@@ -246,60 +228,6 @@ export function PublicResultsListPage() {
                 data={tally?.church}
                 canPrint={isAdmin}
               />
-            )}
-
-            {tab === 'events' && (
-              items.length === 0 ? (
-                <div className="card empty-state">
-                  <Trophy size={32} />
-                  <h3>No published results yet</h3>
-                  <p className="muted">Standings will appear here once competitions are finalized and published.</p>
-                </div>
-              ) : (
-                <div className="stack">
-                  {teamEvents.length > 0 && (
-                    <div className="stack-sm">
-                      <h2 className="row" style={{ gap: 7 }}><Flag size={17} /> Team Events</h2>
-                      <div className="grid-2">
-                        {teamEvents.map((c) => (
-                          <Link key={c.id} to={`/results/${c.id}`} className="card" style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
-                            <div className="row-between" style={{ marginBottom: 6 }}>
-                              <h3 style={{ margin: 0 }}>{c.name}</h3>
-                              <ArrowRight size={17} style={{ color: 'var(--text-subtle)' }} />
-                            </div>
-                            <div className="row subtle">
-                              {c.category && <span>{c.category}</span>}
-                              <span>{c.isManual ? 'Manual Points' : (c.entryType === 'group' ? 'Group' : 'Individual')}</span>
-                              <span>{c.isManual ? 'Updated' : 'Finalized'} {new Date(c.finalizedAt).toLocaleString()}</span>
-                            </div>
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {churchEvents.length > 0 && (
-                    <div className="stack-sm">
-                      <h2 className="row" style={{ gap: 7 }}><Building2 size={17} /> Local Church Competitions</h2>
-                      <div className="grid-2">
-                        {churchEvents.map((c) => (
-                          <Link key={c.id} to={`/results/${c.id}`} className="card" style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
-                            <div className="row-between" style={{ marginBottom: 6 }}>
-                              <h3 style={{ margin: 0 }}>{c.name}</h3>
-                              <ArrowRight size={17} style={{ color: 'var(--text-subtle)' }} />
-                            </div>
-                            <div className="row subtle">
-                              {c.category && <span>{c.category}</span>}
-                              <span>{c.isManual ? 'Manual Points' : (c.entryType === 'group' ? 'Group' : 'Individual')}</span>
-                              <span>{c.isManual ? 'Updated' : 'Finalized'} {new Date(c.finalizedAt).toLocaleString()}</span>
-                            </div>
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )
             )}
           </>
         )}
