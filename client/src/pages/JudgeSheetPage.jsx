@@ -19,6 +19,7 @@ export function JudgeSheetPage() {
   const [submitting, setSubmitting] = useState(false);
   const pendingRef = useRef(new Map());
   const timerRef = useRef(null);
+  const inFlightRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -38,19 +39,44 @@ export function JudgeSheetPage() {
   }, []);
 
   const flush = useCallback(async () => {
-    if (pendingRef.current.size === 0) return;
-    const entries = [...pendingRef.current.values()];
-    pendingRef.current.clear();
-    setSaveState('saving');
-    setError(null);
-    try {
-      const res = await api.put('/judge/scores', { entries });
-      setSaveState('saved');
-      setSavedAt(res.savedAt);
-    } catch (e) {
-      setSaveState('error');
-      setError(e.message || 'Failed to save draft');
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
+    if (inFlightRef.current) {
+      await inFlightRef.current;
+    }
+
+    while (pendingRef.current.size > 0) {
+      const batchEntries = [...pendingRef.current.entries()];
+      pendingRef.current.clear();
+      const entries = batchEntries.map(([, val]) => val);
+      setSaveState('saving');
+      setError(null);
+
+      let ok = true;
+      const req = api.put('/judge/scores', { entries })
+        .then((res) => {
+          setSaveState('saved');
+          setSavedAt(res.savedAt);
+        })
+        .catch((e) => {
+          ok = false;
+          // Restore failed entries without overwriting newer edits for the same cell.
+          for (const [k, val] of batchEntries) {
+            if (!pendingRef.current.has(k)) pendingRef.current.set(k, val);
+          }
+          setSaveState('error');
+          setError(e.message || 'Failed to save draft');
+        })
+        .finally(() => {
+          inFlightRef.current = null;
+        });
+      inFlightRef.current = req;
+      await req;
+      if (!ok) return false;
+    }
+    return true;
   }, []);
 
   useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
@@ -60,7 +86,7 @@ export function JudgeSheetPage() {
   const submittedCount = sheet ? sheet.contestants.filter((c) => submittedSet.has(c.id)).length : 0;
   const currentIndex = sheet ? sheet.contestants.findIndex((c) => !submittedSet.has(c.id)) : -1;
   const current = currentIndex >= 0 ? sheet.contestants[currentIndex] : null;
-  const isLast = currentIndex === totalContestants - 1;
+  const isLast = totalContestants > 0 && submittedCount === totalContestants - 1;
   const entryLabel = sheet?.competition.entryType === 'group' ? 'Group / Team' : 'Contestant';
 
   const onCellChange = (contestantId, criterion, raw) => {
@@ -110,10 +136,16 @@ export function JudgeSheetPage() {
     setSubmitting(true);
     setError(null);
     try {
-      await flush();
+      const saved = await flush();
+      if (!saved) {
+        setConfirmOpen(false);
+        return;
+      }
       const updated = await api.post(`/judge/contestants/${current.id}/submit`, {});
       setJustSubmitted(current.name);
       setSheet(updated);
+      setSavedAt(null);
+      setSaveState('idle');
       setConfirmOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
@@ -192,7 +224,7 @@ export function JudgeSheetPage() {
               <div className="row-between" style={{ paddingBottom: 12, borderBottom: '1px solid var(--border)' }}>
                 <div>
                   <span className="badge badge-open" style={{ marginBottom: 6 }}>
-                    {entryLabel} {currentIndex + 1} of {totalContestants}
+                    {entryLabel} {submittedCount + 1} of {totalContestants}
                   </span>
                   <h2 style={{ fontSize: '1.35rem', margin: 0 }}>{current.name}</h2>
                   {current.affiliation && <div className="muted" style={{ fontSize: 14 }}>{current.affiliation}</div>}

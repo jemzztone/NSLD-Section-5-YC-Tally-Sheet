@@ -36,7 +36,7 @@ export const competitionUpdate = z.object({
   decimalPlaces: z.number().int().min(0).max(4).optional(),
 }).strict();
 
-const score = z.number().finite().nonnegative().max(1_000_000)
+const score = z.number().finite().nonnegative().max(999_999.9999)
   .refine((v) => Number.isInteger(Math.round(v * 10000)) && Math.abs(v * 10000 - Math.round(v * 10000)) < 1e-6, 'Use at most 4 decimal places');
 
 export const criterionInput = z.object({
@@ -46,7 +46,12 @@ export const criterionInput = z.object({
   weight: z.number().finite().min(0).max(100).nullable().optional().default(null),
 });
 
-export const criterionUpdate = criterionInput.partial().strict();
+export const criterionUpdate = z.object({
+  name: text(120).min(1, 'Criterion name is required').optional(),
+  description: text(1000).optional(),
+  maxScore: score.refine((v) => v > 0, 'Maximum score must be greater than 0').optional(),
+  weight: z.number().finite().min(0).max(100).nullable().optional(),
+}).strict();
 
 export const orderInput = z.object({ ids: z.array(z.number().int().positive()).max(1000) });
 
@@ -58,7 +63,11 @@ export const contestantInput = z.object({
   affiliation: text(160).optional().default(''),
   teamId: z.number().int().positive().nullable().optional().default(null),
 });
-export const contestantUpdate = contestantInput.partial().strict();
+export const contestantUpdate = z.object({
+  name: text(160).min(1, 'Name is required').optional(),
+  affiliation: text(160).optional(),
+  teamId: z.number().int().positive().nullable().optional(),
+}).strict();
 export const contestantBulk = z.object({ entries: z.array(contestantInput).min(1).max(500) });
 
 export const formulaInput = z.object({

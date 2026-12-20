@@ -39,10 +39,19 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
       const rankPoints = {};
       for (const r of rankRows) {
         const rk = String(r.rank).trim();
-        const pt = Number(r.points);
-        if (/^[1-9]\d{0,1}$/.test(rk) && Number.isFinite(pt) && pt >= 0) {
-          rankPoints[rk] = pt;
+        const rawPts = String(r.points).trim();
+        if (rawPts === '') continue;
+        if (!/^[1-9]\d{0,1}$/.test(rk)) {
+          throw new Error(`Invalid rank "${rk}". Use a whole number from 1 to 99.`);
         }
+        const pt = Number(rawPts);
+        if (!Number.isFinite(pt) || pt < 0) {
+          throw new Error(`Invalid points for Rank ${rk}. Enter a number 0 or greater.`);
+        }
+        if (Object.prototype.hasOwnProperty.call(rankPoints, rk)) {
+          throw new Error(`Duplicate entry for Rank ${rk}. Remove or merge duplicate rank rows.`);
+        }
+        rankPoints[rk] = pt;
       }
       const payload = {
         name: form.name,
@@ -95,7 +104,10 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
       setModal(null);
       setMsg('Status updated.');
     } catch (e2) {
-      setErr(e2.details ? `${e2.message}: ${e2.details.join(' · ')}` : e2.message);
+      const detailText = Array.isArray(e2.details)
+        ? e2.details.map((d) => (typeof d === 'string' ? d : d?.message || String(d))).join(' · ')
+        : '';
+      setErr(detailText ? `${e2.message}: ${detailText}` : e2.message);
       setModal(null);
     } finally {
       setBusy(false);

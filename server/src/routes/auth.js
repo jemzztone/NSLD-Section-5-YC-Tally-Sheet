@@ -16,8 +16,8 @@ const loginLimiter = rateLimit({
   message: { error: 'Too many sign-in attempts. Please wait a few minutes and try again.' },
 });
 
-// Constant-time-ish dummy hash so unknown usernames take similar time.
-const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 10);
+// Constant-time-ish dummy hash matching admin bcrypt cost (12).
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 12);
 
 router.post('/admin/login', loginLimiter, async (req, res) => {
   const { username, password } = z.object({

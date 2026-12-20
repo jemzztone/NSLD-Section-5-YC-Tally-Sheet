@@ -49,7 +49,10 @@ export function TallyTab({ comp, onUpdate }) {
       setConfirmFinalize(false);
       onUpdate(updated);
     } catch (e) {
-      setError(e.details ? `${e.message}: ${e.details.join(' · ')}` : e.message);
+      const detailText = Array.isArray(e.details)
+        ? e.details.map((d) => (typeof d === 'string' ? d : d?.message || String(d))).join(' · ')
+        : '';
+      setError(detailText ? `${e.message}: ${detailText}` : e.message);
       setConfirmFinalize(false);
     } finally {
       setBusy(false);

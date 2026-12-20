@@ -41,10 +41,11 @@ router.put('/scores', async (req, res) => {
   const { entries } = scoreEntries.parse(req.body);
   const s = req.session;
   await withTransaction(async (db) => {
-    const j = await db.query('SELECT submitted_at FROM judges WHERE id = $1 FOR UPDATE', [s.judgeId]);
-    if (j.rows[0].submitted_at) throw conflict('Your score sheet has already been submitted');
-    const comp = await loadCompetition(db, s.competitionId);
+    const comp = await loadCompetition(db, s.competitionId, { forUpdate: true });
     if (comp.status !== 'open') throw new HttpError(403, 'This competition is not open for judging');
+    const j = await db.query('SELECT submitted_at FROM judges WHERE id = $1 FOR UPDATE', [s.judgeId]);
+    if (!j.rows[0]) throw new HttpError(401, 'Judge session is no longer valid');
+    if (j.rows[0].submitted_at) throw conflict('Your score sheet has already been submitted');
     const lockedRes = await db.query(
       'SELECT contestant_id FROM judge_contestant_submissions WHERE judge_id = $1', [s.judgeId],
     );
@@ -83,6 +84,7 @@ router.post('/contestants/:contestantId/submit', async (req, res) => {
     const comp = await loadCompetition(db, s.competitionId, { forUpdate: true });
     if (comp.status !== 'open') throw new HttpError(403, 'This competition is not open for judging');
     const j = await db.query('SELECT submitted_at FROM judges WHERE id = $1 FOR UPDATE', [s.judgeId]);
+    if (!j.rows[0]) throw new HttpError(401, 'Judge session is no longer valid');
     if (j.rows[0].submitted_at) throw conflict('Your score sheet has already been submitted');
     const ct = comp.contestants.find((c) => c.id === contestantId);
     if (!ct) throw badRequest('Contestant not found in this competition');
@@ -98,18 +100,21 @@ router.post('/contestants/:contestantId/submit', async (req, res) => {
       throw conflict(`Please complete every criterion for "${ct.name}" before submitting (${rows[0].n} of ${comp.criteria.length} entered)`);
     }
 
-    await db.query(
+    const inserted = await db.query(
       `INSERT INTO judge_contestant_submissions (judge_id, contestant_id) VALUES ($1, $2)
-       ON CONFLICT (judge_id, contestant_id) DO NOTHING`,
+       ON CONFLICT (judge_id, contestant_id) DO NOTHING
+       RETURNING contestant_id`,
       [s.judgeId, contestantId],
     );
     if (!comp.configLocked) {
       await db.query('UPDATE competitions SET config_locked = true, updated_at = now() WHERE id = $1', [comp.id]);
     }
-    await audit(db, {
-      competitionId: comp.id, actor: actorOf(req), action: 'contestant.scored',
-      details: { judge: s.judgeNumber, contestantId, contestantName: ct.name },
-    });
+    if (inserted.rowCount) {
+      await audit(db, {
+        competitionId: comp.id, actor: actorOf(req), action: 'contestant.scored',
+        details: { judge: s.judgeNumber, contestantId, contestantName: ct.name },
+      });
+    }
 
     // If every contestant in this competition has now been submitted by this judge, finalize their sheet.
     const done = await db.query(
@@ -136,6 +141,7 @@ router.post('/submit', async (req, res) => {
     const comp = await loadCompetition(db, s.competitionId, { forUpdate: true });
     if (comp.status !== 'open') throw new HttpError(403, 'This competition is not open for judging');
     const j = await db.query('SELECT submitted_at FROM judges WHERE id = $1 FOR UPDATE', [s.judgeId]);
+    if (!j.rows[0]) throw new HttpError(401, 'Judge session is no longer valid');
     if (j.rows[0].submitted_at) throw conflict('Your score sheet has already been submitted');
     const { rows } = await db.query(
       `SELECT count(*)::int AS n FROM scores s

@@ -136,9 +136,12 @@ router.post('/:id/criteria', async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [id, `C${rows[0].n}`, body.name, body.description, body.maxScore, body.weight, pos],
     );
-    // Any previously submitted sheets no longer cover every criterion: return them to their judges.
+    // Any previously submitted sheets or per-contestant locks no longer cover every criterion: return them to their judges.
     const returned = await db.query(
       'UPDATE judges SET submitted_at = NULL WHERE competition_id = $1 AND submitted_at IS NOT NULL RETURNING judge_number', [id],
+    );
+    await db.query(
+      'DELETE FROM judge_contestant_submissions WHERE judge_id IN (SELECT id FROM judges WHERE competition_id = $1)', [id],
     );
     await bumpVersion(db, id);
     await audit(db, {
@@ -288,12 +291,20 @@ router.post('/:id/judges/:judgeId/return', async (req, res) => {
   const jid = S.idParam(req.params.judgeId, 'judge id');
   await mutate(req, async (db, comp, id) => {
     if (comp.status !== 'open') throw conflict('Sheets can only be returned while the competition is open for judging');
-    const r = await db.query(
-      'UPDATE judges SET submitted_at = NULL WHERE id = $1 AND competition_id = $2 AND submitted_at IS NOT NULL RETURNING judge_number', [jid, id],
+    const jRow = await db.query(
+      'SELECT id, judge_number, submitted_at FROM judges WHERE id = $1 AND competition_id = $2 FOR UPDATE',
+      [jid, id],
     );
-    if (!r.rowCount) throw conflict('This judge has not submitted a sheet');
-    await db.query('DELETE FROM judge_contestant_submissions WHERE judge_id = $1', [jid]);
-    await audit(db, { competitionId: id, actor: actorOf(req), action: 'sheet.returned', details: { judge: r.rows[0].judge_number } });
+    if (!jRow.rows[0]) throw notFound('Judge not found');
+    const subDel = await db.query('DELETE FROM judge_contestant_submissions WHERE judge_id = $1', [jid]);
+    const wasSubmitted = Boolean(jRow.rows[0].submitted_at);
+    if (!wasSubmitted && !subDel.rowCount) {
+      throw conflict('This judge has not submitted any scores yet');
+    }
+    if (wasSubmitted) {
+      await db.query('UPDATE judges SET submitted_at = NULL WHERE id = $1', [jid]);
+    }
+    await audit(db, { competitionId: id, actor: actorOf(req), action: 'sheet.returned', details: { judge: jRow.rows[0].judge_number } });
   });
   await respondFull(res, { query }, S.idParam(req.params.id));
 });
@@ -319,6 +330,10 @@ async function insertContestants(db, comp, entries) {
       'INSERT INTO contestants (competition_id, name, affiliation, team_id, position) VALUES ($1, $2, $3, $4, $5)',
       [comp.id, e.name, aff, team ? team.id : null, pos++],
     );
+  }
+  // If judges had already submitted their full sheet, reopen them so they can score newly added contestant(s).
+  if (comp.status === 'open') {
+    await db.query('UPDATE judges SET submitted_at = NULL WHERE competition_id = $1 AND submitted_at IS NOT NULL', [comp.id]);
   }
   await touch(db, comp.id);
 }
@@ -377,6 +392,23 @@ router.delete('/:id/contestants/:contestantId', async (req, res) => {
     assertNotFinalized(comp);
     const r = await db.query('DELETE FROM contestants WHERE id = $1 AND competition_id = $2 RETURNING name', [cid, id]);
     if (!r.rowCount) throw notFound('Contestant not found');
+    const remaining = comp.contestants.length - 1;
+    // If deleting this contestant means a judge has now submitted all remaining contestants, auto-complete their sheet.
+    if (comp.status === 'open' && remaining > 0) {
+      await db.query(
+        `UPDATE judges j
+            SET submitted_at = now()
+          WHERE j.competition_id = $1
+            AND j.submitted_at IS NULL
+            AND (
+              SELECT count(*)::int
+                FROM judge_contestant_submissions jcs
+                JOIN contestants c ON c.id = jcs.contestant_id AND c.competition_id = $1
+               WHERE jcs.judge_id = j.id
+            ) >= $2`,
+        [id, remaining],
+      );
+    }
     await touch(db, id);
     await audit(db, { competitionId: id, actor: actorOf(req), action: 'contestant.deleted', details: { name: r.rows[0].name } });
   });
@@ -472,6 +504,10 @@ router.post('/:id/finalize', async (req, res) => {
   S.confirmInput.parse(req.body ?? {});
   await mutate(req, async (db, comp, id) => {
     if (!['open', 'draft'].includes(comp.status)) throw conflict('Results are already finalized');
+    if (!comp.contestants.length) throw conflict('Add at least one contestant before finalizing results');
+    if (comp.tieBreakMode === 'criteria' && !comp.tieBreakCriteria.length) {
+      throw conflict('Select at least one tie-break criterion or switch tie-breaking to shared rank before finalizing');
+    }
     const tally = await computeTally(db, comp);
     if (!tally.formulaValid) throw conflict('The formula is not valid', tally.formulaErrors);
     if (!tally.submittedCount) throw conflict('No judge has submitted a score sheet yet');

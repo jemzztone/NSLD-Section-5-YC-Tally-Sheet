@@ -6,13 +6,20 @@ import { Alert } from '../components/Alert.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function AdminLoginPage() {
-  const { session, loginAdmin } = useAuth();
+  const { session, loading, loginAdmin } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  if (loading) {
+    return (
+      <Layout narrow>
+        <div className="card empty-state" style={{ marginTop: 20 }}><span className="spinner" /></div>
+      </Layout>
+    );
+  }
   if (session.role === 'admin') return <Navigate to="/admin" replace />;
 
   const onSubmit = async (e) => {

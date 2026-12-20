@@ -7,7 +7,11 @@ export function Layout({ children, narrow = false }) {
   const navigate = useNavigate();
 
   const onLogout = async () => {
-    await logout();
+    try {
+      await logout();
+    } catch {
+      // Proceed to home even if logout request fails (e.g. offline/expired session).
+    }
     navigate('/');
   };
 

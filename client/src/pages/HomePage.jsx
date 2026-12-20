@@ -80,8 +80,8 @@ export function HomePage() {
             <p className="muted" style={{ marginBottom: 12 }}>
               Sign in with the access code issued by the conference administrator to record and submit your score sheet on any device.
             </p>
-            <Link to="/judge/login" className="row" style={{ gap: 4, fontWeight: 500, fontSize: 14 }}>
-              Enter access code <ArrowRight size={15} />
+            <Link to={session.role === 'judge' ? '/judge' : '/judge/login'} className="row" style={{ gap: 4, fontWeight: 500, fontSize: 14 }}>
+              {session.role === 'judge' ? 'Open score sheet' : 'Enter access code'} <ArrowRight size={15} />
             </Link>
           </div>
 

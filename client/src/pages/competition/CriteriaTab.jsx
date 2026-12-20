@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Plus, Trash2, ArrowUp, ArrowDown, Pencil, Check, X } from 'lucide-react';
 import { Alert } from '../../components/Alert.jsx';
+import { ConfirmModal } from '../../components/ConfirmModal.jsx';
 import { api } from '../../api.js';
 
 export function CriteriaTab({ comp, disabled, onUpdate }) {
   const [form, setForm] = useState({ name: '', description: '', maxScore: '', weight: '' });
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -61,13 +63,16 @@ export function CriteriaTab({ comp, disabled, onUpdate }) {
     }
   };
 
-  const remove = async (cid) => {
+  const remove = async () => {
+    if (!deleteTarget) return;
     setBusy(true);
     setError(null);
     try {
-      onUpdate(await api.del(`/competitions/${comp.id}/criteria/${cid}`));
+      onUpdate(await api.del(`/competitions/${comp.id}/criteria/${deleteTarget.id}`));
+      setDeleteTarget(null);
     } catch (err) {
       setError(err.message);
+      setDeleteTarget(null);
     } finally {
       setBusy(false);
     }
@@ -238,7 +243,7 @@ export function CriteriaTab({ comp, disabled, onUpdate }) {
                                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => startEdit(c)} aria-label="Edit">
                                   <Pencil size={14} />
                                 </button>
-                                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => remove(c.id)} aria-label="Delete">
+                                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setDeleteTarget(c)} aria-label="Delete">
                                   <Trash2 size={14} />
                                 </button>
                               </>
@@ -254,6 +259,17 @@ export function CriteriaTab({ comp, disabled, onUpdate }) {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title={`Delete criterion "${deleteTarget?.name}"?`}
+        message="Deleting this criterion permanently removes any recorded judge scores for it and may affect formulas referencing its code."
+        confirmLabel="Delete Criterion"
+        danger
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

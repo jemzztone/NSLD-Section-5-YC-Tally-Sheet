@@ -24,7 +24,14 @@ export function AuthProvider({ children }) {
       .then((me) => { if (active) setSession(me); })
       .catch(() => { if (active) setSession({ role: null }); })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    const onUnauthorized = () => {
+      if (active) setSession({ role: null });
+    };
+    window.addEventListener('auth:unauthorized', onUnauthorized);
+    return () => {
+      active = false;
+      window.removeEventListener('auth:unauthorized', onUnauthorized);
+    };
   }, []);
 
   const loginAdmin = async (username, password) => {

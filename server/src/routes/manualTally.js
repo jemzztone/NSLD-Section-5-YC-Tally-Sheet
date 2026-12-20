@@ -31,7 +31,7 @@ const scoresPut = z.object({
     teamId: z.number().int().positive(),
     points: z.number().finite().min(0, 'Points must be 0 or greater').max(100000).nullable(),
     rankLabel: z.string().trim().max(40).optional().default(''),
-  })),
+  })).max(500),
 });
 
 function mapEvent(row, scoreRows = []) {
@@ -127,7 +127,12 @@ router.put('/:id/scores', async (req, res) => {
     const { rows: validTeams } = await client.query('SELECT id FROM teams WHERE scope = $1', [event.scope]);
     const validTeamIds = new Set(validTeams.map((t) => t.id));
 
+    const seenTeamIds = new Set();
     for (const s of scores) {
+      if (seenTeamIds.has(s.teamId)) {
+        throw badRequest(`Duplicate team ID ${s.teamId} in scores payload`);
+      }
+      seenTeamIds.add(s.teamId);
       if (!validTeamIds.has(s.teamId)) {
         throw badRequest(`Team ID ${s.teamId} does not belong to scope "${event.scope}"`);
       }

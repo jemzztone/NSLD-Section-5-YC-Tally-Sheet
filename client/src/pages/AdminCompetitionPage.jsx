@@ -98,7 +98,7 @@ export function AdminCompetitionPage() {
             </div>
 
             {tab === 'overview' && (
-              <OverviewTab key={`${comp.id}-${comp.configVersion}-${comp.updatedAt}`} comp={comp} onUpdate={setComp} onDeleted={() => navigate('/admin', { replace: true })} />
+              <OverviewTab key={comp.id} comp={comp} onUpdate={setComp} onDeleted={() => navigate('/admin', { replace: true })} />
             )}
             {tab === 'criteria' && (
               <CriteriaTab comp={comp} disabled={configDisabled} onUpdate={setComp} />
@@ -110,7 +110,7 @@ export function AdminCompetitionPage() {
               <ContestantsTab comp={comp} onUpdate={setComp} />
             )}
             {tab === 'formula' && (
-              <FormulaEditor key={`${comp.id}-${comp.formula}`} competition={comp} disabled={configDisabled} onSave={saveFormula} />
+              <FormulaEditor key={comp.id} competition={comp} disabled={configDisabled} onSave={saveFormula} />
             )}
             {tab === 'tally' && (
               <TallyTab comp={comp} onUpdate={setComp} />

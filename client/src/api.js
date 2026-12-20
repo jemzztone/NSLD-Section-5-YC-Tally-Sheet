@@ -21,6 +21,9 @@ async function request(method, path, body) {
   const contentType = res.headers.get('content-type') || '';
   const data = contentType.includes('application/json') ? await res.json() : null;
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/auth/') && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+    }
     throw new ApiError(res.status, data?.error || `Request failed (${res.status})`, data?.details);
   }
   return data;

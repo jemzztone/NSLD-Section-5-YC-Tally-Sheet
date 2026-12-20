@@ -6,12 +6,19 @@ import { Alert } from '../components/Alert.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function JudgeLoginPage() {
-  const { session, loginJudge } = useAuth();
+  const { session, loading, loginJudge } = useAuth();
   const navigate = useNavigate();
   const [code, setCode] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  if (loading) {
+    return (
+      <Layout narrow>
+        <div className="card empty-state" style={{ marginTop: 20 }}><span className="spinner" /></div>
+      </Layout>
+    );
+  }
   if (session.role === 'judge') return <Navigate to="/judge" replace />;
 
   const onSubmit = async (e) => {

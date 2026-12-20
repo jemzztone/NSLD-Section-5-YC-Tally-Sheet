@@ -11,6 +11,7 @@ export function JudgesTab({ comp, disabled, onUpdate }) {
   const [issuedCodes, setIssuedCodes] = useState([]);
   const [copiedId, setCopiedId] = useState(null);
   const [returnTarget, setReturnTarget] = useState(null);
+  const [regenTarget, setRegenTarget] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -49,7 +50,13 @@ export function JudgesTab({ comp, disabled, onUpdate }) {
     setError(null);
     try {
       const res = await api.post(`/competitions/${comp.id}/judges/codes`, { regenerate });
-      setIssuedCodes(res.issuedCodes || []);
+      const fresh = res.issuedCodes || [];
+      if (regenerate) {
+        setIssuedCodes(fresh);
+      } else {
+        const freshIds = new Set(fresh.map((x) => x.judgeId));
+        setIssuedCodes((prev) => [...prev.filter((x) => !freshIds.has(x.judgeId)), ...fresh]);
+      }
       onUpdate(res);
     } catch (err) {
       setError(err.message);
@@ -211,7 +218,12 @@ export function JudgesTab({ comp, disabled, onUpdate }) {
                       <td>
                         <div className="row" style={{ gap: 4 }}>
                           {!finalized && (
-                            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => generateOne(j.id)}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              disabled={busy}
+                              onClick={() => (j.hasCode ? setRegenTarget(j) : generateOne(j.id))}
+                            >
                               <KeyRound size={13} /> {j.hasCode ? 'Regenerate' : 'Generate'}
                             </button>
                           )}
@@ -242,6 +254,21 @@ export function JudgesTab({ comp, disabled, onUpdate }) {
         busy={busy}
         onConfirm={returnSheet}
         onCancel={() => setReturnTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(regenTarget)}
+        title={`Regenerate code for Judge ${regenTarget?.number}?`}
+        message="Generating a new access code immediately invalidates their previous code and signs out any active session for this judge."
+        confirmLabel="Regenerate Code"
+        danger
+        busy={busy}
+        onConfirm={async () => {
+          const target = regenTarget;
+          setRegenTarget(null);
+          if (target) await generateOne(target.id);
+        }}
+        onCancel={() => setRegenTarget(null)}
       />
     </div>
   );

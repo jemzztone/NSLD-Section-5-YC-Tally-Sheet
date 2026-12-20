@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Plus, Trash2, ArrowUp, ArrowDown, ListPlus } from 'lucide-react';
 import { Alert } from '../../components/Alert.jsx';
+import { ConfirmModal } from '../../components/ConfirmModal.jsx';
 import { api } from '../../api.js';
 
 export function ContestantsTab({ comp, onUpdate }) {
@@ -13,6 +14,7 @@ export function ContestantsTab({ comp, onUpdate }) {
   const [bulkText, setBulkText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const finalized = comp.status === 'finalized' || comp.status === 'published';
   const label = comp.entryType === 'group' ? 'Group / Team' : 'Contestant';
@@ -53,8 +55,7 @@ export function ContestantsTab({ comp, onUpdate }) {
     try {
       const tid = newTeamId ? Number(newTeamId) : null;
       const teamObj = teams.find((t) => t.id === tid);
-      const body = { teamId: tid };
-      if (teamObj) body.affiliation = teamObj.name;
+      const body = { teamId: tid, affiliation: teamObj ? teamObj.name : '' };
       onUpdate(await api.patch(`/competitions/${comp.id}/contestants/${contestantId}`, body));
     } catch (err) {
       setError(err.message);
@@ -91,13 +92,16 @@ export function ContestantsTab({ comp, onUpdate }) {
     }
   };
 
-  const remove = async (cid) => {
+  const remove = async () => {
+    if (!deleteTarget) return;
     setBusy(true);
     setError(null);
     try {
-      onUpdate(await api.del(`/competitions/${comp.id}/contestants/${cid}`));
+      onUpdate(await api.del(`/competitions/${comp.id}/contestants/${deleteTarget.id}`));
+      setDeleteTarget(null);
     } catch (err) {
       setError(err.message);
+      setDeleteTarget(null);
     } finally {
       setBusy(false);
     }
@@ -244,7 +248,7 @@ export function ContestantsTab({ comp, onUpdate }) {
                           <button type="button" className="btn btn-ghost btn-sm" disabled={busy || idx === comp.contestants.length - 1} onClick={() => move(idx, 1)} aria-label="Move down">
                             <ArrowDown size={14} />
                           </button>
-                          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => remove(c.id)} aria-label="Remove">
+                          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setDeleteTarget(c)} aria-label="Remove">
                             <Trash2 size={14} />
                           </button>
                         </div>
@@ -257,6 +261,17 @@ export function ContestantsTab({ comp, onUpdate }) {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title={`Remove "${deleteTarget?.name}"?`}
+        message="Removing this contestant permanently deletes any recorded judge scores for them."
+        confirmLabel="Remove"
+        danger
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

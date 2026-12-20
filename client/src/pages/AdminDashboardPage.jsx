@@ -4,6 +4,7 @@ import { Plus, ClipboardList, ArrowRight, Users, Scale, UserCheck, Flag, Buildin
 import { Layout } from '../components/Layout.jsx';
 import { StatusBadge, LockedBadge } from '../components/StatusBadge.jsx';
 import { Alert } from '../components/Alert.jsx';
+import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { ManualTallySection } from '../components/ManualTallySection.jsx';
 import { api } from '../api.js';
 
@@ -22,6 +23,7 @@ export function AdminDashboardPage() {
   const [newTeamName, setNewTeamName] = useState('');
   const [newChurchName, setNewChurchName] = useState('');
   const [teamBusy, setTeamBusy] = useState(false);
+  const [deleteTeamTarget, setDeleteTeamTarget] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -69,14 +71,17 @@ export function AdminDashboardPage() {
     }
   };
 
-  const deleteDelegation = async (id) => {
+  const deleteDelegation = async () => {
+    if (!deleteTeamTarget) return;
     setTeamBusy(true);
     setError(null);
     try {
-      await api.del(`/teams/${id}`);
-      setTeams((prev) => prev.filter((t) => t.id !== id));
+      await api.del(`/teams/${deleteTeamTarget.id}`);
+      setTeams((prev) => prev.filter((t) => t.id !== deleteTeamTarget.id));
+      setDeleteTeamTarget(null);
     } catch (err) {
       setError(err.message);
+      setDeleteTeamTarget(null);
     } finally {
       setTeamBusy(false);
     }
@@ -256,15 +261,22 @@ export function AdminDashboardPage() {
         )}
 
         {section === 'manual' && (
-          <ManualTallySection
-            events={manualEvents}
-            teams={teams}
-            onEventsChange={setManualEvents}
-          />
+          loading ? (
+            <div className="card empty-state"><span className="spinner" /></div>
+          ) : (
+            <ManualTallySection
+              events={manualEvents}
+              teams={teams}
+              onEventsChange={setManualEvents}
+            />
+          )
         )}
 
         {section === 'delegations' && (
-          <div className="grid-2">
+          loading ? (
+            <div className="card empty-state"><span className="spinner" /></div>
+          ) : (
+            <div className="grid-2">
             {/* Teams (for Team Events) */}
             <div className="card stack">
               <div>
@@ -306,7 +318,7 @@ export function AdminDashboardPage() {
                               type="button"
                               className="btn btn-ghost btn-sm"
                               disabled={teamBusy}
-                              onClick={() => deleteDelegation(t.id)}
+                              onClick={() => setDeleteTeamTarget(t)}
                               aria-label={`Remove ${t.name}`}
                             >
                               <Trash2 size={14} />
@@ -361,7 +373,7 @@ export function AdminDashboardPage() {
                               type="button"
                               className="btn btn-ghost btn-sm"
                               disabled={teamBusy}
-                              onClick={() => deleteDelegation(c.id)}
+                              onClick={() => setDeleteTeamTarget(c)}
                               aria-label={`Remove ${c.name}`}
                             >
                               <Trash2 size={14} />
@@ -375,7 +387,19 @@ export function AdminDashboardPage() {
               )}
             </div>
           </div>
+          )
         )}
+
+        <ConfirmModal
+          open={Boolean(deleteTeamTarget)}
+          title={`Delete "${deleteTeamTarget?.name}"?`}
+          message={`Removing this ${deleteTeamTarget?.scope === 'church' ? 'Local Church' : 'Team'} permanently deletes its manual tally points and unlinks any contestants assigned to it.`}
+          confirmLabel="Delete Permanently"
+          danger
+          busy={teamBusy}
+          onConfirm={deleteDelegation}
+          onCancel={() => setDeleteTeamTarget(null)}
+        />
       </div>
     </Layout>
   );

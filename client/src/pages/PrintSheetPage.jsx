@@ -12,12 +12,19 @@ export function PrintSheetPage() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let active = true;
     Promise.all([api.get(`/competitions/${id}`), api.get(`/competitions/${id}/scores`)])
-      .then(([c, s]) => { setComp(c); setScoresData(s); })
-      .catch((e) => setError(e.message));
+      .then(([c, s]) => {
+        if (!active) return;
+        setComp(c);
+        setScoresData(s);
+      })
+      .catch((e) => { if (active) setError(e.message); });
+    return () => { active = false; };
   }, [id]);
 
   const judge = judgeId && comp ? comp.judges.find((j) => String(j.id) === String(judgeId)) : null;
+  const judgeMissing = Boolean(judgeId && comp && !judge);
 
   const getScore = (ctId, code) => {
     if (!judge || !scoresData) return '';
@@ -32,14 +39,19 @@ export function PrintSheetPage() {
           <Link to={`/admin/competitions/${id}`} className="btn btn-ghost btn-sm">
             <ArrowLeft size={15} /> Back to Competition
           </Link>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!comp || judgeMissing} onClick={() => window.print()}>
             <Printer size={15} /> Print Score Sheet
           </button>
         </div>
 
         {error && <Alert type="error">{error}</Alert>}
+        {judgeMissing && <Alert type="warning">Requested judge was not found in this competition.</Alert>}
 
-        {comp && (
+        {!comp && !error && (
+          <div className="card empty-state"><span className="spinner" /></div>
+        )}
+
+        {comp && !judgeMissing && (
           <div className="card">
             <div style={{ marginBottom: 16 }}>
               <div className="subtle">NSLD Section 5 – Youth Conference · Official Judging Score Sheet</div>

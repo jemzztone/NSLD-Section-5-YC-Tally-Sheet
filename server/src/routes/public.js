@@ -58,7 +58,7 @@ router.get('/results/:id', async (req, res) => {
   const manualMatch = /^manual-(\d+)$/.exec(String(req.params.id || ''));
   if (manualMatch) {
     await ensureManualTallySchema({ query });
-    const manualId = Number(manualMatch[1]);
+    const manualId = idParam(manualMatch[1], 'manual tally event id');
     const { rows: evRows } = await query(
       `SELECT id, name, scope, updated_at
          FROM manual_tally_events
@@ -139,7 +139,7 @@ router.get('/results/:id', async (req, res) => {
     rows: d.rows.map((r) => ({
       rank: r.rank, name: r.name, affiliation: r.affiliation, teamName: r.teamName ?? null,
       displayScore: r.displayScore, tieBreakApplied: r.tieBreakApplied,
-      earnedPoints: r.rank !== null && rp[String(r.rank)] !== undefined ? Number(rp[String(r.rank)]) : null,
+      earnedPoints: r.teamId && r.rank !== null && rp[String(r.rank)] !== undefined ? Number(rp[String(r.rank)]) : null,
     })),
   });
 });

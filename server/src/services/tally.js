@@ -15,10 +15,11 @@ export function rankRows(rows, { order, decimals, tieBreakMode, tieBreakCodes })
   const cmpScore = (a, b) => (a.rounded - b.rounded) * dir;
   const cmpTieBreak = (a, b) => {
     if (tieBreakMode !== 'criteria') return 0;
+    const missing = order === 'asc' ? Infinity : -Infinity;
     for (const code of tieBreakCodes) {
-      const x = roundTo(a.criterionAverages[code] ?? -Infinity, 6);
-      const y = roundTo(b.criterionAverages[code] ?? -Infinity, 6);
-      if (x !== y) return y - x; // higher criterion average wins
+      const x = roundTo(a.criterionAverages[code] ?? missing, 6);
+      const y = roundTo(b.criterionAverages[code] ?? missing, 6);
+      if (x !== y) return (x - y) * dir;
     }
     return 0;
   };
