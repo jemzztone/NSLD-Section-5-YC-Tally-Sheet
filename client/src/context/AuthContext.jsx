@@ -34,21 +34,45 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  const prewarmForRole = (role) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    api.get('/public/general-tally').catch(() => {});
+    if (role === 'admin') {
+      Promise.all([
+        api.get('/competitions'),
+        api.get('/teams'),
+        api.get('/manual-tally'),
+        api.get('/facilitators'),
+      ]).catch(() => {});
+    } else if (role === 'facilitator') {
+      Promise.all([
+        api.get('/competitions'),
+        api.get('/teams'),
+        api.get('/manual-tally'),
+      ]).catch(() => {});
+    } else if (role === 'judge') {
+      api.get('/judge/sheet').catch(() => {});
+    }
+  };
+
   const loginAdmin = async (username, password) => {
     const me = await api.post('/auth/admin/login', { username, password });
     setSession(me);
+    prewarmForRole('admin');
     return me;
   };
 
   const loginFacilitator = async (username, password) => {
     const me = await api.post('/auth/facilitator/login', { username, password });
     setSession(me);
+    prewarmForRole('facilitator');
     return me;
   };
 
   const loginJudge = async (code) => {
     const me = await api.post('/auth/judge/login', { code });
     setSession(me);
+    prewarmForRole('judge');
     return me;
   };
 

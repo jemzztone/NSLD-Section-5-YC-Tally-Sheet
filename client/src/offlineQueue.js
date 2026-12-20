@@ -1,16 +1,31 @@
 /**
- * Offline-first cache and persistent FIFO mutation queue for the NSLD Tally Sheet PWA.
- * - Caches all successful GET /api/* responses in localStorage so every page loads offline.
- * - Queues non-auth mutations (POST/PUT/PATCH/DELETE) when offline and replays them in order
- *   the moment internet reconnects.
+ * Full Offline-First cache and persistent FIFO mutation queue with temp-ID remapping.
+ * Supports ALL system features offline:
+ * - Public General Tally & Leaderboards (live local recalculation)
+ * - Judge Score Sheet (scoring, per-contestant submit, personal summary)
+ * - Facilitator Dashboard (Manual Tally points, Contestants, Teams/Churches)
+ * - Admin Dashboard (Competitions, Criteria, Judges, Contestants, Formula, Lifecycle, Teams/Churches, Manual Tally, Facilitators)
  */
 
 const CACHE_PREFIX = 'nsld_api_cache:';
 const QUEUE_KEY = 'nsld_offline_queue_v1';
+const TEMP_ID_KEY = 'nsld_offline_temp_id_v1';
 
 function emit(name, detail = {}) {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(name, { detail }));
+  }
+}
+
+export function nextTempId() {
+  if (typeof window === 'undefined') return -Math.floor(Date.now() % 1000000);
+  try {
+    const prev = Number(window.localStorage.getItem(TEMP_ID_KEY) || '0');
+    const next = prev < 0 ? prev - 1 : -1;
+    window.localStorage.setItem(TEMP_ID_KEY, String(next));
+    return next;
+  } catch {
+    return -Math.floor(Math.random() * 1000000) - 1;
   }
 }
 
@@ -79,24 +94,52 @@ function setOfflineQueue(items) {
   emit('offline:queue-change', { count: items.length });
 }
 
-export function enqueueMutation(method, path, body) {
+export function enqueueMutation(method, path, body, tempId = null) {
   const queue = getOfflineQueue();
   queue.push({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     method,
     path,
     body,
+    tempId,
     queuedAt: new Date().toISOString(),
   });
   setOfflineQueue(queue);
   return queue.length;
 }
 
+/** Replace any negative temp IDs in a path or JSON body using the server-assigned ID map. */
+function remapTempIds(value, idMap) {
+  if (!idMap.size) return value;
+  if (typeof value === 'string') {
+    let out = value;
+    for (const [tempId, realId] of idMap.entries()) {
+      out = out.replaceAll(String(tempId), String(realId));
+    }
+    return out;
+  }
+  if (typeof value === 'number') {
+    return idMap.has(value) ? idMap.get(value) : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((v) => remapTempIds(v, idMap));
+  }
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      const nk = idMap.has(Number(k)) ? String(idMap.get(Number(k))) : k;
+      out[nk] = remapTempIds(v, idMap);
+    }
+    return out;
+  }
+  return value;
+}
+
 let syncingPromise = null;
 
 /**
  * Replay all queued offline mutations in FIFO order against the server.
- * Stops if the connection drops again; drops permanently rejected 4xx items with a warning.
+ * Automatically remaps offline-created temp IDs to real server IDs for subsequent operations.
  */
 export async function syncOfflineQueue() {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return { synced: 0, remaining: getOfflineQueue().length };
@@ -109,31 +152,40 @@ export async function syncOfflineQueue() {
     emit('offline:sync-start', { count: queue.length });
     let synced = 0;
     const remaining = [...queue];
+    const idMap = new Map();
 
     while (remaining.length > 0) {
-      const item = remaining[0];
-      const opts = { method: item.method, credentials: 'include', headers: {} };
-      if (item.body !== undefined) {
+      const rawItem = remaining[0];
+      const itemPath = remapTempIds(rawItem.path, idMap);
+      const itemBody = rawItem.body !== undefined ? remapTempIds(rawItem.body, idMap) : undefined;
+
+      const opts = { method: rawItem.method, credentials: 'include', headers: {} };
+      if (itemBody !== undefined) {
         opts.headers['Content-Type'] = 'application/json';
-        opts.body = JSON.stringify(item.body);
+        opts.body = JSON.stringify(itemBody);
       }
       try {
-        const res = await fetch(`/api${item.path}`, opts);
+        const res = await fetch(`/api${itemPath}`, opts);
         if (res.status === 401) {
-          // Session expired — stop syncing so user can sign in again without losing queue.
           emit('auth:unauthorized');
           break;
         }
         if (res.status >= 500) {
-          // Transient server error — keep in queue to retry later.
           break;
         }
-        // 2xx or deterministic 4xx (e.g. already submitted): remove from queue.
+        if (res.ok && rawItem.tempId !== null && rawItem.tempId !== undefined) {
+          const ct = res.headers.get('content-type') || '';
+          if (ct.includes('application/json')) {
+            const created = await res.json().catch(() => null);
+            if (created && typeof created.id === 'number') {
+              idMap.set(rawItem.tempId, created.id);
+            }
+          }
+        }
         remaining.shift();
         synced++;
         setOfflineQueue(remaining);
       } catch {
-        // Network dropped mid-sync — keep remaining items.
         break;
       }
     }
