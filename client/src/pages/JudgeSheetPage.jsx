@@ -6,6 +6,31 @@ import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { api } from '../api.js';
 
 const cellKey = (ctId, crId) => `${ctId}:${crId}`;
+const storageKeyFor = (compId, judgeNum) => `nsld_judge_draft_${compId}_${judgeNum}`;
+
+function readLocalDraft(key) {
+  if (!key || typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalDraft(key, map) {
+  if (!key || typeof window === 'undefined') return;
+  try {
+    if (!map || Object.keys(map).length === 0) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, JSON.stringify(map));
+    }
+  } catch {
+    // Ignore storage quota / private-mode errors gracefully.
+  }
+}
 
 export function JudgeSheetPage() {
   const [sheet, setSheet] = useState(null);
@@ -13,30 +38,14 @@ export function JudgeSheetPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [justSubmitted, setJustSubmitted] = useState(null);
-  const [saveState, setSaveState] = useState('idle'); // idle | saving | saved | error
+  const [saveState, setSaveState] = useState('idle'); // idle | saving | saved | offline | error
   const [savedAt, setSavedAt] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const pendingRef = useRef(new Map());
   const timerRef = useRef(null);
   const inFlightRef = useRef(null);
-
-  useEffect(() => {
-    let active = true;
-    api.get('/judge/sheet')
-      .then((data) => {
-        if (!active) return;
-        setSheet(data);
-        const map = {};
-        for (const s of data.scores) {
-          map[cellKey(s.contestantId, s.criterionId)] = String(s.value);
-        }
-        setValues(map);
-      })
-      .catch((e) => { if (active) setError(e.message || 'Failed to load score sheet'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
+  const draftKeyRef = useRef(null);
 
   const flush = useCallback(async () => {
     if (timerRef.current) {
@@ -48,6 +57,11 @@ export function JudgeSheetPage() {
     }
 
     while (pendingRef.current.size > 0) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setSaveState('offline');
+        return false;
+      }
+
       const batchEntries = [...pendingRef.current.entries()];
       pendingRef.current.clear();
       const entries = batchEntries.map(([, val]) => val);
@@ -59,6 +73,13 @@ export function JudgeSheetPage() {
         .then((res) => {
           setSaveState('saved');
           setSavedAt(res.savedAt);
+          if (draftKeyRef.current) {
+            const stored = readLocalDraft(draftKeyRef.current);
+            for (const [k] of batchEntries) {
+              if (!pendingRef.current.has(k)) delete stored[k];
+            }
+            writeLocalDraft(draftKeyRef.current, stored);
+          }
         })
         .catch((e) => {
           ok = false;
@@ -66,8 +87,12 @@ export function JudgeSheetPage() {
           for (const [k, val] of batchEntries) {
             if (!pendingRef.current.has(k)) pendingRef.current.set(k, val);
           }
-          setSaveState('error');
-          setError(e.message || 'Failed to save draft');
+          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            setSaveState('offline');
+          } else {
+            setSaveState('error');
+            setError(e.message || 'Failed to save draft');
+          }
         })
         .finally(() => {
           inFlightRef.current = null;
@@ -79,7 +104,65 @@ export function JudgeSheetPage() {
     return true;
   }, []);
 
-  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+  useEffect(() => {
+    let active = true;
+    api.get('/judge/sheet')
+      .then((data) => {
+        if (!active) return;
+        setSheet(data);
+        const sKey = storageKeyFor(data.competition.id, data.judge.number);
+        draftKeyRef.current = sKey;
+
+        const map = {};
+        for (const s of data.scores) {
+          map[cellKey(s.contestantId, s.criterionId)] = String(s.value);
+        }
+
+        // Restore any unsynced local offline drafts for unlocked contestants and queue auto-sync.
+        const submittedIds = new Set(data.submittedContestantIds || []);
+        const validContestants = new Set(data.contestants.map((c) => c.id));
+        const validCriteria = new Set(data.criteria.map((c) => c.id));
+        const stored = readLocalDraft(sKey);
+        const cleaned = {};
+        let restoredCount = 0;
+
+        for (const [k, entry] of Object.entries(stored)) {
+          if (
+            entry
+            && validContestants.has(entry.contestantId)
+            && validCriteria.has(entry.criterionId)
+            && !submittedIds.has(entry.contestantId)
+            && !data.judge.submitted
+          ) {
+            cleaned[k] = entry;
+            map[k] = entry.value === null ? '' : String(entry.value);
+            pendingRef.current.set(k, entry);
+            restoredCount++;
+          }
+        }
+        writeLocalDraft(sKey, cleaned);
+        setValues(map);
+
+        if (restoredCount > 0) {
+          flush();
+        }
+      })
+      .catch((e) => { if (active) setError(e.message || 'Failed to load score sheet'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [flush]);
+
+  // Auto-sync any locally backed-up draft scores the moment internet reconnects.
+  useEffect(() => {
+    const onOnline = () => {
+      if (pendingRef.current.size > 0) flush();
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [flush]);
 
   const submittedSet = new Set(sheet?.submittedContestantIds || []);
   const totalContestants = sheet?.contestants.length || 0;
@@ -96,12 +179,26 @@ export function JudgeSheetPage() {
     setJustSubmitted(null);
 
     const trimmed = raw.trim();
+    let entry;
     if (trimmed === '') {
-      pendingRef.current.set(key, { contestantId, criterionId: criterion.id, value: null });
+      entry = { contestantId, criterionId: criterion.id, value: null };
     } else {
       const n = Number(trimmed);
       if (!Number.isFinite(n) || n < 0 || n > criterion.maxScore) return;
-      pendingRef.current.set(key, { contestantId, criterionId: criterion.id, value: n });
+      entry = { contestantId, criterionId: criterion.id, value: n };
+    }
+    pendingRef.current.set(key, entry);
+
+    // Immediately back up draft locally so scores survive offline drops or refreshes.
+    if (draftKeyRef.current) {
+      const stored = readLocalDraft(draftKeyRef.current);
+      stored[key] = entry;
+      writeLocalDraft(draftKeyRef.current, stored);
+    }
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setSaveState('offline');
+      return;
     }
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(flush, 500);
@@ -133,6 +230,11 @@ export function JudgeSheetPage() {
 
   const handleSubmitCurrent = async () => {
     if (!current) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setError('You are currently offline. Your scores are safely backed up on this device — please reconnect to submit and lock.');
+      setConfirmOpen(false);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -142,6 +244,13 @@ export function JudgeSheetPage() {
         return;
       }
       const updated = await api.post(`/judge/contestants/${current.id}/submit`, {});
+      if (draftKeyRef.current) {
+        const stored = readLocalDraft(draftKeyRef.current);
+        for (const k of Object.keys(stored)) {
+          if (stored[k]?.contestantId === current.id) delete stored[k];
+        }
+        writeLocalDraft(draftKeyRef.current, stored);
+      }
       setJustSubmitted(current.name);
       setSheet(updated);
       setSavedAt(null);
@@ -453,9 +562,11 @@ export function JudgeSheetPage() {
                 <span>
                   {saveState === 'saving'
                     ? 'Saving draft…'
-                    : savedAt
-                      ? `Draft saved ${new Date(savedAt).toLocaleTimeString()}`
-                      : `${currentFilled}/${sheet.criteria.length} criteria`}
+                    : saveState === 'offline'
+                      ? 'Saved locally (offline — will auto-sync)'
+                      : savedAt
+                        ? `Draft saved ${new Date(savedAt).toLocaleTimeString()}`
+                        : `${currentFilled}/${sheet.criteria.length} criteria`}
                 </span>
               </div>
 

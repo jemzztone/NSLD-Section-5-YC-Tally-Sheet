@@ -1,10 +1,23 @@
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
-import { Trophy, Shield, UserCheck, LogOut } from 'lucide-react';
+import { Trophy, Shield, UserCheck, LogOut, WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function Layout({ children, narrow = false }) {
   const { session, logout } = useAuth();
   const navigate = useNavigate();
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+
+  useEffect(() => {
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   const onLogout = async () => {
     try {
@@ -103,6 +116,18 @@ export function Layout({ children, narrow = false }) {
 
       <main className="main-content">
         <div className={narrow ? 'container-narrow' : 'container'}>
+          {!online && (
+            <div
+              className="alert alert-warning no-print"
+              role="status"
+              style={{ marginBottom: 16, alignItems: 'center' }}
+            >
+              <WifiOff size={17} />
+              <span>
+                <strong>Offline mode</strong> — No internet connection detected. Judge drafts are safely backed up on this device and will auto-sync once you reconnect.
+              </span>
+            </div>
+          )}
           {children}
         </div>
       </main>
