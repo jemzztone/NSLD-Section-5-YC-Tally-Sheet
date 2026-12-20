@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { CheckCircle2, Save, ArrowRight, Send, ClipboardList, Lock, Minus, Plus } from 'lucide-react';
+import { CheckCircle2, ArrowRight, Send, ClipboardList, Lock, Minus, Plus } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { ConfirmModal } from '../components/ConfirmModal.jsx';
@@ -270,7 +270,7 @@ export function JudgeSheetPage() {
                     </h2>
                     <p className="subtle" style={{ margin: 0 }}>
                       <Lock size={12} style={{ verticalAlign: '-1px', marginRight: 4 }} />
-                      Private to you — only your submitted scores are shown. Other judges&apos; scores remain confidential.
+                      Your submitted and locked scores for this competition.
                     </p>
                   </div>
                   <span className="badge badge-published">Locked</span>
@@ -460,13 +460,10 @@ export function JudgeSheetPage() {
               </div>
 
               <div className="judge-actions">
-                <button type="button" className="btn btn-secondary btn-lg" onClick={flush} disabled={readOnly || saveState === 'saving'}>
-                  <Save size={16} /> Save Draft
-                </button>
                 <button
                   type="button"
                   className="btn btn-primary btn-lg"
-                  style={{ flex: 1 }}
+                  style={{ width: '100%' }}
                   disabled={readOnly || currentInvalid > 0 || currentFilled < sheet.criteria.length || sheet.criteria.length === 0}
                   onClick={() => setConfirmOpen(true)}
                 >
