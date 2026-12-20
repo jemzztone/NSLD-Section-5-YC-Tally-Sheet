@@ -32,6 +32,29 @@ function ManualEventCard({ event, teams, onUpdated, onDeleted }) {
     if (msg) setMsg(null);
   };
 
+  // Automatically compute rank from entered points (highest points = #1, ties share rank).
+  const autoRanks = (() => {
+    const scored = [];
+    for (const t of scopeTeams) {
+      const raw = String(getDraft(t.id)).trim();
+      if (raw === '') continue;
+      const num = Number(raw);
+      if (Number.isFinite(num) && num >= 0) {
+        scored.push({ teamId: t.id, pts: num });
+      }
+    }
+    scored.sort((a, b) => b.pts - a.pts);
+    const map = new Map();
+    for (let i = 0; i < scored.length; i++) {
+      if (i > 0 && scored[i].pts === scored[i - 1].pts) {
+        map.set(scored[i].teamId, map.get(scored[i - 1].teamId));
+      } else {
+        map.set(scored[i].teamId, i + 1);
+      }
+    }
+    return map;
+  })();
+
   const onSaveScores = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -139,29 +162,36 @@ function ManualEventCard({ event, teams, onUpdated, onDeleted }) {
             <table>
               <thead>
                 <tr>
+                  <th style={{ width: 72 }}>Rank</th>
                   <th>{event.scope === 'church' ? 'Local Church' : 'Team'}</th>
                   <th style={{ width: 160 }}>Points</th>
                 </tr>
               </thead>
               <tbody>
-                {scopeTeams.map((t) => (
-                  <tr key={t.id}>
-                    <td style={{ fontWeight: 500 }}>{t.name}</td>
-                    <td>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        className="input mono"
-                        style={{ minHeight: 34, padding: '5px 8px' }}
-                        placeholder="—"
-                        value={getDraft(t.id)}
-                        onChange={(e) => updateDraft(t.id, e.target.value)}
-                        aria-label={`Points for ${t.name} in ${event.name}`}
-                      />
-                    </td>
-                  </tr>
-                ))}
+                {scopeTeams.map((t) => {
+                  const rank = autoRanks.get(t.id);
+                  return (
+                    <tr key={t.id}>
+                      <td className="mono" style={{ fontWeight: 700, color: rank ? 'var(--accent)' : 'var(--text-subtle)' }}>
+                        {rank ? `#${rank}` : '—'}
+                      </td>
+                      <td style={{ fontWeight: 500 }}>{t.name}</td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          className="input mono"
+                          style={{ minHeight: 34, padding: '5px 8px' }}
+                          placeholder="—"
+                          value={getDraft(t.id)}
+                          onChange={(e) => updateDraft(t.id, e.target.value)}
+                          aria-label={`Points for ${t.name} in ${event.name}`}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
