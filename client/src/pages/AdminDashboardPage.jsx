@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Plus, ClipboardList, ArrowRight, Users, Scale, UserCheck, Flag, Building2, Trash2 } from 'lucide-react';
+import { Plus, ClipboardList, ArrowRight, Users, Scale, UserCheck, Flag, Building2, Trash2, Gamepad2 } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { StatusBadge, LockedBadge } from '../components/StatusBadge.jsx';
 import { Alert } from '../components/Alert.jsx';
+import { ManualTallySection } from '../components/ManualTallySection.jsx';
 import { api } from '../api.js';
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
-  const [section, setSection] = useState('competitions'); // competitions | delegations
+  const [section, setSection] = useState('competitions'); // competitions | manual | delegations
   const [competitions, setCompetitions] = useState([]);
+  const [manualEvents, setManualEvents] = useState([]);
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -23,11 +25,12 @@ export function AdminDashboardPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.get('/competitions'), api.get('/teams')])
-      .then(([comps, tms]) => {
+    Promise.all([api.get('/competitions'), api.get('/teams'), api.get('/manual-tally')])
+      .then(([comps, tms, manuals]) => {
         if (!active) return;
         setCompetitions(comps);
         setTeams(tms);
+        setManualEvents(manuals);
       })
       .catch((e) => { if (active) setError(e.message || 'Failed to load data'); })
       .finally(() => { if (active) setLoading(false); });
@@ -110,6 +113,16 @@ export function AdminDashboardPage() {
           >
             <ClipboardList size={15} />
             Competitions ({competitions.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'manual'}
+            className={`tab${section === 'manual' ? ' active' : ''}`}
+            onClick={() => setSection('manual')}
+          >
+            <Gamepad2 size={15} />
+            Manual Tally / Games ({manualEvents.length})
           </button>
           <button
             type="button"
@@ -240,6 +253,14 @@ export function AdminDashboardPage() {
               </div>
             )}
           </>
+        )}
+
+        {section === 'manual' && (
+          <ManualTallySection
+            events={manualEvents}
+            teams={teams}
+            onEventsChange={setManualEvents}
+          />
         )}
 
         {section === 'delegations' && (

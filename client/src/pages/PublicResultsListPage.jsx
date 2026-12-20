@@ -39,7 +39,11 @@ function GeneralTallyTable({ title, subtitle, entityLabel, data }) {
               <th>{entityLabel}</th>
               {data.competitions.map((c) => (
                 <th key={c.id} className="num">
-                  <Link to={`/results/${c.id}`} style={{ color: 'inherit' }}>{c.name}</Link>
+                  {c.isManual ? (
+                    <span>{c.name}</span>
+                  ) : (
+                    <Link to={`/results/${c.id}`} style={{ color: 'inherit' }}>{c.name}</Link>
+                  )}
                 </th>
               ))}
               <th className="num">Total Points</th>
@@ -57,9 +61,15 @@ function GeneralTallyTable({ title, subtitle, entityLabel, data }) {
                       {cell ? (
                         <div>
                           <strong>{cell.points}</strong>
-                          <div className="subtle" style={{ fontSize: 11 }}>
-                            {cell.ranks.map((rk) => `#${rk}`).join(', ')}
-                          </div>
+                          {cell.ranks?.length > 0 ? (
+                            <div className="subtle" style={{ fontSize: 11 }}>
+                              {cell.ranks.map((rk) => `#${rk}`).join(', ')}
+                            </div>
+                          ) : cell.label ? (
+                            <div className="subtle" style={{ fontSize: 11 }}>
+                              {cell.label}
+                            </div>
+                          ) : null}
                         </div>
                       ) : (
                         <span className="subtle">—</span>

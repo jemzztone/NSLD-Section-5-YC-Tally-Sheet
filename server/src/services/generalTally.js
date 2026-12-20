@@ -1,11 +1,19 @@
 import { roundTo } from '@tally/shared';
+import { ensureManualTallySchema } from './manualTallySchema.js';
 
 /**
  * Compute General Tally Sheets (Team Events vs Local Church Competitions)
- * from PUBLISHED competitions only, using each competition's configured rank_points.
+ * from PUBLISHED judged competitions AND PUBLISHED manual tally events (e.g. ball games, board games).
  */
 export async function computeGeneralTally(db) {
-  const [{ rows: teamRows }, { rows: compRows }] = await Promise.all([
+  await ensureManualTallySchema(db);
+
+  const [
+    { rows: teamRows },
+    { rows: compRows },
+    { rows: manualEventRows },
+    { rows: manualScoreRows },
+  ] = await Promise.all([
     db.query('SELECT id, name, scope FROM teams ORDER BY name ASC, id ASC'),
     db.query(
       `SELECT c.id, c.name, c.category, c.scope, c.entry_type, c.rank_points, r.data, r.finalized_at
@@ -14,11 +22,29 @@ export async function computeGeneralTally(db) {
         WHERE c.status = 'published'
         ORDER BY r.finalized_at ASC, c.id ASC`,
     ),
+    db.query(
+      `SELECT id, name, scope, created_at, updated_at
+         FROM manual_tally_events
+        WHERE published = true
+        ORDER BY created_at ASC, id ASC`,
+    ),
+    db.query(
+      `SELECT event_id, team_id, points, rank_label
+         FROM manual_tally_scores`,
+    ),
   ]);
+
+  const scoresByManualEvent = new Map();
+  for (const s of manualScoreRows) {
+    if (!scoresByManualEvent.has(s.event_id)) scoresByManualEvent.set(s.event_id, []);
+    scoresByManualEvent.get(s.event_id).push(s);
+  }
 
   const buildScope = (scope) => {
     const scopeTeams = teamRows.filter((t) => t.scope === scope);
     const scopeComps = compRows.filter((c) => c.scope === scope);
+    const scopeManualEvents = manualEventRows.filter((e) => e.scope === scope);
+
     const byTeam = new Map(scopeTeams.map((t) => [t.id, {
       teamId: t.id,
       name: t.name,
@@ -31,8 +57,6 @@ export async function computeGeneralTally(db) {
       const snapshotRows = comp.data?.rows || [];
       for (const r of snapshotRows) {
         if (!r.teamId || r.rank === null || r.rank === undefined) continue;
-        // Include teams even if deleted after snapshot? Only track registered teams in master list,
-        // or add a fallback row if teamName was snapshotted.
         let entry = byTeam.get(r.teamId);
         if (!entry && r.teamName) {
           entry = { teamId: r.teamId, name: r.teamName, totalPoints: 0, competitionPoints: {} };
@@ -51,6 +75,22 @@ export async function computeGeneralTally(db) {
       }
     }
 
+    for (const ev of scopeManualEvents) {
+      const colKey = `manual-${ev.id}`;
+      const evScores = scoresByManualEvent.get(ev.id) || [];
+      for (const s of evScores) {
+        const entry = byTeam.get(s.team_id);
+        if (!entry) continue;
+        const pts = Number.isFinite(Number(s.points)) ? Number(s.points) : 0;
+        entry.competitionPoints[colKey] = {
+          points: roundTo(pts, 4),
+          ranks: [],
+          label: s.rank_label || null,
+        };
+        entry.totalPoints = roundTo(entry.totalPoints + pts, 4);
+      }
+    }
+
     const standings = [...byTeam.values()].sort(
       (a, b) => b.totalPoints - a.totalPoints || a.name.localeCompare(b.name),
     );
@@ -62,16 +102,29 @@ export async function computeGeneralTally(db) {
       }
     }
 
+    const judgedCols = scopeComps.map((c) => ({
+      id: c.id,
+      name: c.name,
+      category: c.category,
+      entryType: c.entry_type,
+      rankPoints: c.rank_points || {},
+      finalizedAt: c.finalized_at,
+      isManual: false,
+    }));
+
+    const manualCols = scopeManualEvents.map((e) => ({
+      id: `manual-${e.id}`,
+      name: e.name,
+      category: scope === 'church' ? 'Per Local Church' : 'Per Team',
+      entryType: 'group',
+      rankPoints: {},
+      finalizedAt: e.updated_at,
+      isManual: true,
+    }));
+
     return {
       scope,
-      competitions: scopeComps.map((c) => ({
-        id: c.id,
-        name: c.name,
-        category: c.category,
-        entryType: c.entry_type,
-        rankPoints: c.rank_points || {},
-        finalizedAt: c.finalized_at,
-      })),
+      competitions: [...judgedCols, ...manualCols],
       standings,
     };
   };
