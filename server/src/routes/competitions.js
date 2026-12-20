@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { validateFormula, DEFAULT_GENERAL_AVERAGE_FORMULA, DEFAULT_RANK_POINTS } from '@tally/shared';
+import { validateFormula, DEFAULT_GENERAL_AVERAGE_FORMULA, effectiveRankPoints } from '@tally/shared';
 import { query, withTransaction } from '../db/pool.js';
 import { badRequest, conflict, notFound } from '../middleware/errors.js';
 import { requireAdmin, actorOf, generateAccessCode, hashAccessCode } from '../middleware/auth.js';
@@ -60,7 +60,7 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   const body = S.competitionCreate.parse(req.body);
   const id = await withTransaction(async (db) => {
-    const initialRankPoints = Object.keys(body.rankPoints || {}).length > 0 ? body.rankPoints : DEFAULT_RANK_POINTS;
+    const initialRankPoints = effectiveRankPoints(body.rankPoints, body.scope);
     const { rows } = await db.query(
       `INSERT INTO competitions (name, description, category, entry_type, scope, rank_points, formula, formula_mode, decimal_places)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'builder', 2) RETURNING id`,

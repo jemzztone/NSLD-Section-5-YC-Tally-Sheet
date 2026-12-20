@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { effectiveRankPoints } from '@tally/shared';
+import { effectiveRankPoints, pointsForRank } from '@tally/shared';
 import { query } from '../db/pool.js';
 import { notFound } from '../middleware/errors.js';
 import { computeGeneralTally } from '../services/generalTally.js';
@@ -36,7 +36,7 @@ router.get('/results', async (req, res) => {
       category: r.category,
       entryType: r.entry_type,
       scope: r.scope,
-      rankPoints: effectiveRankPoints(r.rank_points),
+      rankPoints: effectiveRankPoints(r.rank_points, r.scope),
       finalizedAt: r.finalized_at,
       isManual: false,
     })),
@@ -127,9 +127,10 @@ router.get('/results/:id', async (req, res) => {
   );
   if (!rows[0]) throw notFound('Results not found or not published');
   const d = rows[0].data;
-  const rp = effectiveRankPoints(rows[0].rank_points);
+  const scope = rows[0].scope;
+  const rp = effectiveRankPoints(rows[0].rank_points, scope);
   res.json({
-    competition: { ...d.competition, scope: rows[0].scope },
+    competition: { ...d.competition, scope },
     isManual: false,
     finalizedAt: rows[0].finalized_at,
     decimalPlaces: d.decimalPlaces,
@@ -140,7 +141,7 @@ router.get('/results/:id', async (req, res) => {
     rows: d.rows.map((r) => ({
       rank: r.rank, name: r.name, affiliation: r.affiliation, teamName: r.teamName ?? null,
       displayScore: r.displayScore, tieBreakApplied: r.tieBreakApplied,
-      earnedPoints: r.teamId && r.rank !== null && rp[String(r.rank)] !== undefined ? Number(rp[String(r.rank)]) : null,
+      earnedPoints: r.teamId && r.rank !== null ? pointsForRank(r.rank, rows[0].rank_points, scope) : null,
     })),
   });
 });

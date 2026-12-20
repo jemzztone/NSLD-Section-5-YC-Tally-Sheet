@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   parse, tokenize, validateFormula, evaluate, buildVariableCatalog, computeVariables,
   tokensToText, textToTokens, format, roundTo, EvaluationError, FormulaError,
-  DEFAULT_GENERAL_AVERAGE_FORMULA, formatGeneralAverageExpression,
+  DEFAULT_GENERAL_AVERAGE_FORMULA, formatGeneralAverageExpression, pointsForRank,
 } from '../formula/index.js';
 
 const config = {
@@ -240,5 +240,25 @@ describe('default General Average (GENERAL_AVERAGE)', () => {
     expect(formatGeneralAverageExpression(0)).toBe('GENERAL_AVERAGE');
     expect(formatGeneralAverageExpression(2)).toBe('(J1 + J2) / 2');
     expect(formatGeneralAverageExpression(3)).toBe('(J1 + J2 + J3) / 3');
+  });
+});
+
+describe('General Tally default pointsForRank rules', () => {
+  it('applies Team defaults (1st=10, 2nd=8, 3rd=4, 4th=2, 5th+=0)', () => {
+    expect(pointsForRank(1, {}, 'team')).toBe(10);
+    expect(pointsForRank(2, {}, 'team')).toBe(8);
+    expect(pointsForRank(3, {}, 'team')).toBe(4);
+    expect(pointsForRank(4, {}, 'team')).toBe(2);
+    expect(pointsForRank(5, {}, 'team')).toBe(0);
+    expect(pointsForRank(null, {}, 'team')).toBe(0);
+  });
+
+  it('applies Local Church defaults (1st=10, 2nd=8, 3rd=4, participation 4th+=1, none=0)', () => {
+    expect(pointsForRank(1, {}, 'church')).toBe(10);
+    expect(pointsForRank(2, {}, 'church')).toBe(8);
+    expect(pointsForRank(3, {}, 'church')).toBe(4);
+    expect(pointsForRank(4, {}, 'church')).toBe(1);
+    expect(pointsForRank(10, {}, 'church')).toBe(1);
+    expect(pointsForRank(null, {}, 'church')).toBe(0);
   });
 });

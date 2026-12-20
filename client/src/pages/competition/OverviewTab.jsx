@@ -19,7 +19,7 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
     tieBreakCriteria: comp.tieBreakCriteria,
     decimalPlaces: comp.decimalPlaces,
   });
-  const [rankRows, setRankRows] = useState(() => Object.entries(effectiveRankPoints(comp.rankPoints))
+  const [rankRows, setRankRows] = useState(() => Object.entries(effectiveRankPoints(comp.rankPoints, comp.scope))
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([rank, points]) => ({ rank, points: String(points) })));
   const [saving, setSaving] = useState(false);
@@ -278,7 +278,9 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
             <div>
               <h3 style={{ margin: 0 }}>General Tally Sheet – Points by Rank</h3>
               <span className="field-hint">
-                Configure how many points each rank earns toward the overall {form.scope === 'church' ? 'Local Church' : 'Team'} Standing.
+                {form.scope === 'church'
+                  ? 'Default Local Church rule: 1st = 10 pts, 2nd = 8 pts, 3rd = 4 pts, other participating churches = 1 pt automatically, no participant = 0 pts.'
+                  : 'Default Team rule: 1st = 10 pts, 2nd = 8 pts, 3rd = 4 pts, 4th = 2 pts.'}
               </span>
             </div>
             <button
@@ -293,7 +295,9 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
             </button>
           </div>
           {rankRows.length === 0 ? (
-            <p className="subtle" style={{ marginBottom: 8 }}>No rank points configured yet. Default scale (1st=10, 2nd=8, 3rd=6, 4th=4) applies automatically.</p>
+            <p className="subtle" style={{ marginBottom: 8 }}>
+              No custom rank points set. Default {form.scope === 'church' ? 'Local Church (10 / 8 / 4, participation = 1)' : 'Team (10 / 8 / 4 / 2)'} scale applies automatically.
+            </p>
           ) : (
             <div className="op-grid" style={{ marginBottom: 8 }}>
               {rankRows.map((row, idx) => (

@@ -15,15 +15,36 @@ export const LIMITS = Object.freeze({ maxLength: 2000, maxTokens: 800, maxDepth:
 /** System default General Average formula identifier (automatically adapts to N judges). */
 export const DEFAULT_GENERAL_AVERAGE_FORMULA = 'GENERAL_AVERAGE';
 
-/** System default General Tally points by rank (1st=10, 2nd=8, 3rd=6, 4th=4). */
-export const DEFAULT_RANK_POINTS = Object.freeze({ 1: 10, 2: 8, 3: 6, 4: 4 });
+/** System default General Tally points by rank per scope. */
+export const DEFAULT_TEAM_RANK_POINTS = Object.freeze({ 1: 10, 2: 8, 3: 4, 4: 2 });
+export const DEFAULT_CHURCH_RANK_POINTS = Object.freeze({ 1: 10, 2: 8, 3: 4 });
+export const DEFAULT_CHURCH_PARTICIPATION_POINTS = 1;
+export const DEFAULT_RANK_POINTS = DEFAULT_TEAM_RANK_POINTS;
 
-/** Return configured rankPoints when non-empty, otherwise fall back to DEFAULT_RANK_POINTS. */
-export function effectiveRankPoints(rankPoints) {
+/** Return configured rankPoints when non-empty, otherwise fall back to scope defaults. */
+export function effectiveRankPoints(rankPoints, scope = 'team') {
   if (rankPoints && typeof rankPoints === 'object' && Object.keys(rankPoints).length > 0) {
     return rankPoints;
   }
-  return DEFAULT_RANK_POINTS;
+  return scope === 'church' ? DEFAULT_CHURCH_RANK_POINTS : DEFAULT_TEAM_RANK_POINTS;
+}
+
+/**
+ * Compute General Tally points earned by a ranked participant for a given scope.
+ * - Team: 1st=10, 2nd=8, 3rd=4, 4th=2 (or configured rankPoints).
+ * - Local Church: 1st=10, 2nd=8, 3rd=4, with participation (4th+)=1, no participant=0.
+ */
+export function pointsForRank(rank, rankPoints, scope = 'team') {
+  if (rank === null || rank === undefined) return 0;
+  const rp = effectiveRankPoints(rankPoints, scope);
+  const raw = rp[String(rank)];
+  if (raw !== undefined && raw !== null && Number.isFinite(Number(raw))) {
+    return Number(raw);
+  }
+  if (scope === 'church') {
+    return DEFAULT_CHURCH_PARTICIPATION_POINTS;
+  }
+  return 0;
 }
 
 /** Build human-readable arithmetic mean formula string for N configured judges: (J1 + ... + JN) / N */
