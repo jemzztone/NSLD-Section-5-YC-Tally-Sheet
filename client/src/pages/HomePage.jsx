@@ -5,25 +5,15 @@ import { Layout } from '../components/Layout.jsx';
 import { api } from '../api.js';
 
 export function HomePage() {
-  const [tally, setTally] = useState(null);
-  const [published, setPublished] = useState([]);
+  const [publishedCount, setPublishedCount] = useState(0);
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.get('/public/general-tally'), api.get('/public/results')])
-      .then(([gt, res]) => {
-        if (!active) return;
-        setTally(gt);
-        setPublished(res);
-      })
+    api.get('/public/results')
+      .then((res) => { if (active) setPublishedCount(res.length); })
       .catch(() => {});
     return () => { active = false; };
   }, []);
-
-  const teamCount = tally?.team?.standings?.length || 0;
-  const churchCount = tally?.church?.standings?.length || 0;
-  const teamLeader = tally?.team?.standings?.[0]?.totalPoints > 0 ? tally.team.standings[0] : null;
-  const churchLeader = tally?.church?.standings?.[0]?.totalPoints > 0 ? tally.church.standings[0] : null;
 
   return (
     <Layout>
@@ -63,68 +53,30 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* Event Info Cards (No Login Buttons) */}
-        <section className="grid-3">
-          <div className="card event-info-card">
-            <div className="event-icon event-icon-orange">
+        {/* About the Conference */}
+        <section className="card event-info-card">
+          <div className="row" style={{ gap: 14, alignItems: 'flex-start' }}>
+            <div className="event-icon event-icon-orange" style={{ marginBottom: 0, flexShrink: 0 }}>
               <Flame size={22} />
             </div>
-            <h3>About the Conference</h3>
-            <p className="muted" style={{ marginBottom: 0 }}>
-              Empowering young people across NSLD Section 5 to stand firm in their identity in Christ
-              and live out a bold, purpose-driven mission through worship, fellowship, and excellence.
-            </p>
-          </div>
-
-          <div className="card event-info-card">
-            <div className="event-icon event-icon-sky">
-              <Flag size={22} />
+            <div>
+              <h2 style={{ marginBottom: 6 }}>About the Conference</h2>
+              <p className="muted" style={{ marginBottom: 0 }}>
+                Empowering young people across NSLD Section 5 to stand firm in their identity in Christ
+                and live out a bold, purpose-driven mission through worship, fellowship, and excellence.
+              </p>
             </div>
-            <h3>Team Events Standing</h3>
-            <p className="muted" style={{ marginBottom: 12 }}>
-              {teamCount > 0
-                ? `${teamCount} competing team${teamCount === 1 ? '' : 's'} · ${tally?.team?.competitions?.length || 0} tallied event${(tally?.team?.competitions?.length || 0) === 1 ? '' : 's'}.`
-                : 'Team competitions including ball games, board games, and group events.'}
-              {teamLeader && (
-                <>
-                  {' '}Currently leading: <strong style={{ color: '#fde047' }}>{teamLeader.name}</strong> ({teamLeader.totalPoints} pts).
-                </>
-              )}
-            </p>
-            <Link to="/results" className="row" style={{ gap: 5, fontWeight: 700, fontSize: 14 }}>
-              See Team Leaderboard <ArrowRight size={15} />
-            </Link>
-          </div>
-
-          <div className="card event-info-card">
-            <div className="event-icon event-icon-gold">
-              <Building2 size={22} />
-            </div>
-            <h3>Local Church Competitions</h3>
-            <p className="muted" style={{ marginBottom: 12 }}>
-              {churchCount > 0
-                ? `${churchCount} participating local church${churchCount === 1 ? '' : 'es'} · ${tally?.church?.competitions?.length || 0} tallied event${(tally?.church?.competitions?.length || 0) === 1 ? '' : 's'}.`
-                : 'Local church showcases and judged competitions with live official results.'}
-              {churchLeader && (
-                <>
-                  {' '}Currently leading: <strong style={{ color: '#fde047' }}>{churchLeader.name}</strong> ({churchLeader.totalPoints} pts).
-                </>
-              )}
-            </p>
-            <Link to="/results" className="row" style={{ gap: 5, fontWeight: 700, fontSize: 14 }}>
-              See Church Leaderboard <ArrowRight size={15} />
-            </Link>
           </div>
         </section>
 
-        {/* Official Point System Info */}
+        {/* Official General Tally Point System */}
         <section className="card">
           <div className="row-between" style={{ marginBottom: 12 }}>
             <div>
               <h2 style={{ marginBottom: 2 }}>Official General Tally Point System</h2>
               <p className="subtle" style={{ margin: 0 }}>
-                {published.length > 0
-                  ? `${published.length} official competition result${published.length === 1 ? '' : 's'} published so far.`
+                {publishedCount > 0
+                  ? `${publishedCount} official competition result${publishedCount === 1 ? '' : 's'} published so far.`
                   : 'Standings update automatically as each competition is finalized and published.'}
               </p>
             </div>
