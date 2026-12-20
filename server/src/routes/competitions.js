@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { validateFormula, DEFAULT_GENERAL_AVERAGE_FORMULA } from '@tally/shared';
+import { validateFormula, DEFAULT_GENERAL_AVERAGE_FORMULA, DEFAULT_RANK_POINTS } from '@tally/shared';
 import { query, withTransaction } from '../db/pool.js';
 import { badRequest, conflict, notFound } from '../middleware/errors.js';
 import { requireAdmin, actorOf, generateAccessCode, hashAccessCode } from '../middleware/auth.js';
@@ -60,10 +60,11 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   const body = S.competitionCreate.parse(req.body);
   const id = await withTransaction(async (db) => {
+    const initialRankPoints = Object.keys(body.rankPoints || {}).length > 0 ? body.rankPoints : DEFAULT_RANK_POINTS;
     const { rows } = await db.query(
       `INSERT INTO competitions (name, description, category, entry_type, scope, rank_points, formula, formula_mode, decimal_places)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'builder', 2) RETURNING id`,
-      [body.name, body.description, body.category, body.entryType, body.scope, JSON.stringify(body.rankPoints), DEFAULT_GENERAL_AVERAGE_FORMULA],
+      [body.name, body.description, body.category, body.entryType, body.scope, JSON.stringify(initialRankPoints), DEFAULT_GENERAL_AVERAGE_FORMULA],
     );
     await audit(db, { competitionId: rows[0].id, actor: actorOf(req), action: 'competition.created', details: { name: body.name, scope: body.scope } });
     return rows[0].id;
@@ -78,7 +79,9 @@ router.get('/:id', async (req, res) => {
 router.patch('/:id', async (req, res) => {
   const body = S.competitionUpdate.parse(req.body);
   await mutate(req, async (db, comp, id) => {
-    assertNotFinalized(comp);
+    const changedKeys = Object.keys(body).filter((k) => body[k] !== undefined);
+    const rankPointsOnly = changedKeys.length > 0 && changedKeys.every((k) => k === 'rankPoints');
+    if (!rankPointsOnly) assertNotFinalized(comp);
     const scoring = ['rankingOrder', 'tieBreakMode', 'tieBreakCriteria', 'decimalPlaces'].filter((k) => body[k] !== undefined);
     if (scoring.length) assertConfigEditable(comp);
     if (body.tieBreakCriteria) {

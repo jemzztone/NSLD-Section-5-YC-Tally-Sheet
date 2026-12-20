@@ -15,6 +15,17 @@ export const LIMITS = Object.freeze({ maxLength: 2000, maxTokens: 800, maxDepth:
 /** System default General Average formula identifier (automatically adapts to N judges). */
 export const DEFAULT_GENERAL_AVERAGE_FORMULA = 'GENERAL_AVERAGE';
 
+/** System default General Tally points by rank (1st=10, 2nd=8, 3rd=6, 4th=4). */
+export const DEFAULT_RANK_POINTS = Object.freeze({ 1: 10, 2: 8, 3: 6, 4: 4 });
+
+/** Return configured rankPoints when non-empty, otherwise fall back to DEFAULT_RANK_POINTS. */
+export function effectiveRankPoints(rankPoints) {
+  if (rankPoints && typeof rankPoints === 'object' && Object.keys(rankPoints).length > 0) {
+    return rankPoints;
+  }
+  return DEFAULT_RANK_POINTS;
+}
+
 /** Build human-readable arithmetic mean formula string for N configured judges: (J1 + ... + JN) / N */
 export function formatGeneralAverageExpression(judgeCount) {
   const n = Number.isInteger(judgeCount) && judgeCount > 0 ? judgeCount : 0;

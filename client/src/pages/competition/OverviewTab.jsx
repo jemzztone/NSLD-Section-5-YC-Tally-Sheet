@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Save, Radio, LockOpen, CheckCircle2, Globe, EyeOff, RotateCcw, Trash2, XCircle, Plus, X,
 } from 'lucide-react';
+import { effectiveRankPoints } from '@tally/shared';
 import { Alert } from '../../components/Alert.jsx';
 import { ConfirmModal } from '../../components/ConfirmModal.jsx';
 import { api } from '../../api.js';
@@ -18,7 +19,7 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
     tieBreakCriteria: comp.tieBreakCriteria,
     decimalPlaces: comp.decimalPlaces,
   });
-  const [rankRows, setRankRows] = useState(() => Object.entries(comp.rankPoints || {})
+  const [rankRows, setRankRows] = useState(() => Object.entries(effectiveRankPoints(comp.rankPoints))
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([rank, points]) => ({ rank, points: String(points) })));
   const [saving, setSaving] = useState(false);
@@ -53,14 +54,16 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
         }
         rankPoints[rk] = pt;
       }
-      const payload = {
-        name: form.name,
-        category: form.scope === 'church' ? 'Per Local Church' : 'Per Team',
-        entryType: form.entryType,
-        scope: form.scope,
-        rankPoints,
-        description: form.description,
-      };
+      const payload = finalized
+        ? { rankPoints }
+        : {
+          name: form.name,
+          category: form.scope === 'church' ? 'Per Local Church' : 'Per Team',
+          entryType: form.entryType,
+          scope: form.scope,
+          rankPoints,
+          description: form.description,
+        };
       if (!scoringLocked) {
         payload.rankingOrder = form.rankingOrder;
         payload.tieBreakMode = form.tieBreakMode;
@@ -69,7 +72,7 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
       }
       const updated = await api.patch(`/competitions/${comp.id}`, payload);
       onUpdate(updated);
-      setMsg('Competition settings saved.');
+      setMsg(finalized ? 'General Tally rank points updated.' : 'Competition settings saved.');
     } catch (e2) {
       setErr(e2.message);
     } finally {
@@ -278,21 +281,19 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
                 Configure how many points each rank earns toward the overall {form.scope === 'church' ? 'Local Church' : 'Team'} Standing.
               </span>
             </div>
-            {!finalized && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  const nextRank = rankRows.length ? Math.max(...rankRows.map((r) => Number(r.rank) || 0)) + 1 : 1;
-                  setRankRows((prev) => [...prev, { rank: String(nextRank), points: '' }]);
-                }}
-              >
-                <Plus size={14} /> Add Rank
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                const nextRank = rankRows.length ? Math.max(...rankRows.map((r) => Number(r.rank) || 0)) + 1 : 1;
+                setRankRows((prev) => [...prev, { rank: String(nextRank), points: '' }]);
+              }}
+            >
+              <Plus size={14} /> Add Rank
+            </button>
           </div>
           {rankRows.length === 0 ? (
-            <p className="subtle" style={{ marginBottom: 8 }}>No rank points configured yet. Click &ldquo;Add Rank&rdquo; to assign points (e.g. Rank 1 = 10 pts).</p>
+            <p className="subtle" style={{ marginBottom: 8 }}>No rank points configured yet. Default scale (1st=10, 2nd=8, 3rd=6, 4th=4) applies automatically.</p>
           ) : (
             <div className="op-grid" style={{ marginBottom: 8 }}>
               {rankRows.map((row, idx) => (
@@ -304,7 +305,6 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
                     max="99"
                     className="input"
                     style={{ width: 58, minHeight: 32, padding: '4px 6px' }}
-                    disabled={finalized}
                     value={row.rank}
                     onChange={(e) => setRankRows((prev) => prev.map((x, i) => (i === idx ? { ...x, rank: e.target.value } : x)))}
                     aria-label="Rank number"
@@ -317,23 +317,20 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
                     className="input"
                     style={{ width: 72, minHeight: 32, padding: '4px 6px' }}
                     placeholder="pts"
-                    disabled={finalized}
                     value={row.points}
                     onChange={(e) => setRankRows((prev) => prev.map((x, i) => (i === idx ? { ...x, points: e.target.value } : x)))}
                     aria-label="Points for rank"
                   />
                   <span className="subtle">pts</span>
-                  {!finalized && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ padding: '2px 4px', minHeight: 26 }}
-                      onClick={() => setRankRows((prev) => prev.filter((_, i) => i !== idx))}
-                      aria-label="Remove rank row"
-                    >
-                      <X size={13} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ padding: '2px 4px', minHeight: 26 }}
+                    onClick={() => setRankRows((prev) => prev.filter((_, i) => i !== idx))}
+                    aria-label="Remove rank row"
+                  >
+                    <X size={13} />
+                  </button>
                 </div>
               ))}
             </div>
@@ -419,8 +416,8 @@ export function OverviewTab({ comp, onUpdate, onDeleted }) {
             <Trash2 size={14} /> Delete Competition
           </button>
 
-          <button type="submit" className="btn btn-primary" disabled={finalized || saving}>
-            <Save size={15} /> {saving ? 'Saving…' : 'Save Settings'}
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            <Save size={15} /> {saving ? 'Saving…' : (finalized ? 'Save Rank Points' : 'Save Settings')}
           </button>
         </div>
       </form>

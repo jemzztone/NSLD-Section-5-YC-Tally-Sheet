@@ -1,4 +1,4 @@
-import { roundTo } from '@tally/shared';
+import { roundTo, effectiveRankPoints } from '@tally/shared';
 import { ensureManualTallySchema } from './manualTallySchema.js';
 
 /**
@@ -53,7 +53,7 @@ export async function computeGeneralTally(db) {
     }]));
 
     for (const comp of scopeComps) {
-      const rp = comp.rank_points || {};
+      const rp = effectiveRankPoints(comp.rank_points);
       const snapshotRows = comp.data?.rows || [];
       for (const r of snapshotRows) {
         if (!r.teamId || r.rank === null || r.rank === undefined) continue;
@@ -107,7 +107,7 @@ export async function computeGeneralTally(db) {
       name: c.name,
       category: c.category,
       entryType: c.entry_type,
-      rankPoints: c.rank_points || {},
+      rankPoints: effectiveRankPoints(c.rank_points),
       finalizedAt: c.finalized_at,
       isManual: false,
     }));

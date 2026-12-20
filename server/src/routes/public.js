@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { effectiveRankPoints } from '@tally/shared';
 import { query } from '../db/pool.js';
 import { notFound } from '../middleware/errors.js';
 import { computeGeneralTally } from '../services/generalTally.js';
@@ -35,7 +36,7 @@ router.get('/results', async (req, res) => {
       category: r.category,
       entryType: r.entry_type,
       scope: r.scope,
-      rankPoints: r.rank_points || {},
+      rankPoints: effectiveRankPoints(r.rank_points),
       finalizedAt: r.finalized_at,
       isManual: false,
     })),
@@ -126,7 +127,7 @@ router.get('/results/:id', async (req, res) => {
   );
   if (!rows[0]) throw notFound('Results not found or not published');
   const d = rows[0].data;
-  const rp = rows[0].rank_points || {};
+  const rp = effectiveRankPoints(rows[0].rank_points);
   res.json({
     competition: { ...d.competition, scope: rows[0].scope },
     isManual: false,
