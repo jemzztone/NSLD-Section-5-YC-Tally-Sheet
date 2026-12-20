@@ -10,10 +10,7 @@ function ManualEventCard({ event, teams, onUpdated, onDeleted }) {
     const initial = {};
     for (const t of scopeTeams) {
       const existing = event.scores?.[t.id];
-      initial[t.id] = {
-        points: existing ? String(existing.points) : '',
-        rankLabel: existing?.rankLabel || '',
-      };
+      initial[t.id] = existing ? String(existing.points) : '';
     }
     return initial;
   });
@@ -24,16 +21,14 @@ function ManualEventCard({ event, teams, onUpdated, onDeleted }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const getDraft = (teamId) => drafts[teamId] ?? {
-    points: event.scores?.[teamId] ? String(event.scores[teamId].points) : '',
-    rankLabel: event.scores?.[teamId]?.rankLabel || '',
-  };
+  const getDraft = (teamId) => (
+    drafts[teamId] !== undefined
+      ? drafts[teamId]
+      : (event.scores?.[teamId] ? String(event.scores[teamId].points) : '')
+  );
 
-  const updateDraft = (teamId, field, value) => {
-    setDrafts((prev) => ({
-      ...prev,
-      [teamId]: { ...getDraft(teamId), [field]: value },
-    }));
+  const updateDraft = (teamId, value) => {
+    setDrafts((prev) => ({ ...prev, [teamId]: value }));
     if (msg) setMsg(null);
   };
 
@@ -44,8 +39,7 @@ function ManualEventCard({ event, teams, onUpdated, onDeleted }) {
     setMsg(null);
     try {
       const scores = scopeTeams.map((t) => {
-        const d = getDraft(t.id);
-        const raw = String(d.points).trim();
+        const raw = String(getDraft(t.id)).trim();
         if (raw === '') {
           return { teamId: t.id, points: null, rankLabel: '' };
         }
@@ -53,11 +47,7 @@ function ManualEventCard({ event, teams, onUpdated, onDeleted }) {
         if (!Number.isFinite(num) || num < 0) {
           throw new Error(`Invalid points for ${t.name}. Enter a number 0 or greater.`);
         }
-        return {
-          teamId: t.id,
-          points: num,
-          rankLabel: String(d.rankLabel || '').trim(),
-        };
+        return { teamId: t.id, points: num, rankLabel: '' };
       });
       const updated = await api.put(`/manual-tally/${event.id}/scores`, { scores });
       onUpdated(updated);
@@ -150,44 +140,28 @@ function ManualEventCard({ event, teams, onUpdated, onDeleted }) {
               <thead>
                 <tr>
                   <th>{event.scope === 'church' ? 'Local Church' : 'Team'}</th>
-                  <th style={{ width: 150 }}>Points</th>
-                  <th style={{ width: 180 }}>Rank / Label (optional)</th>
+                  <th style={{ width: 160 }}>Points</th>
                 </tr>
               </thead>
               <tbody>
-                {scopeTeams.map((t) => {
-                  const d = getDraft(t.id);
-                  return (
-                    <tr key={t.id}>
-                      <td style={{ fontWeight: 500 }}>{t.name}</td>
-                      <td>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          className="input mono"
-                          style={{ minHeight: 34, padding: '5px 8px' }}
-                          placeholder="—"
-                          value={d.points}
-                          onChange={(e) => updateDraft(t.id, 'points', e.target.value)}
-                          aria-label={`Points for ${t.name} in ${event.name}`}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="text"
-                          maxLength={40}
-                          className="input"
-                          style={{ minHeight: 34, padding: '5px 8px' }}
-                          placeholder="e.g. 1st, 2nd"
-                          value={d.rankLabel}
-                          onChange={(e) => updateDraft(t.id, 'rankLabel', e.target.value)}
-                          aria-label={`Rank label for ${t.name} in ${event.name}`}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
+                {scopeTeams.map((t) => (
+                  <tr key={t.id}>
+                    <td style={{ fontWeight: 500 }}>{t.name}</td>
+                    <td>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        className="input mono"
+                        style={{ minHeight: 34, padding: '5px 8px' }}
+                        placeholder="—"
+                        value={getDraft(t.id)}
+                        onChange={(e) => updateDraft(t.id, e.target.value)}
+                        aria-label={`Points for ${t.name} in ${event.name}`}
+                      />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

@@ -59,18 +59,7 @@ function GeneralTallyTable({ title, subtitle, entityLabel, data }) {
                   return (
                     <td key={c.id} className="num mono">
                       {cell ? (
-                        <div>
-                          <strong>{cell.points}</strong>
-                          {cell.ranks?.length > 0 ? (
-                            <div className="subtle" style={{ fontSize: 11 }}>
-                              {cell.ranks.map((rk) => `#${rk}`).join(', ')}
-                            </div>
-                          ) : cell.label ? (
-                            <div className="subtle" style={{ fontSize: 11 }}>
-                              {cell.label}
-                            </div>
-                          ) : null}
-                        </div>
+                        <strong>{cell.points}</strong>
                       ) : (
                         <span className="subtle">—</span>
                       )}
