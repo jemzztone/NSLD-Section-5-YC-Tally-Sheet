@@ -18,8 +18,25 @@ export function HomePage() {
       <div className="stack" style={{ gap: 28 }}>
         <section className="card" style={{ padding: '32px 24px' }}>
           <div style={{ maxWidth: 680 }}>
-            <span className="badge badge-open" style={{ marginBottom: 12 }}>NSLD Section 5</span>
-            <h1>Youth Conference Tally Sheet</h1>
+            <div className="row" style={{ gap: 16, marginBottom: 14, alignItems: 'center' }}>
+              <img
+                src="/logo.svg"
+                alt="NSLD Section 5 Youth Ministry Logo"
+                style={{
+                  width: 72,
+                  height: 72,
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                  flexShrink: 0,
+                  boxShadow: '0 6px 22px rgba(56, 189, 248, 0.28)',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                }}
+              />
+              <div>
+                <span className="badge badge-open" style={{ marginBottom: 8 }}>NSLD Section 5</span>
+                <h1 style={{ marginBottom: 0 }}>Youth Conference Tally Sheet</h1>
+              </div>
+            </div>
             <p className="muted" style={{ fontSize: 16, marginBottom: 20 }}>
               Digital judging score sheets and automated competition tallying for the NSLD Section 5 Youth Conference.
             </p>

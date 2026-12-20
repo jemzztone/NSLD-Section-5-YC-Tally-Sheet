@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/icon.svg', 'icons/icon-maskable.svg'],
+      includeAssets: ['logo.svg', 'favicon.svg', 'icons/icon.svg', 'icons/icon-maskable.svg'],
       manifest: {
         name: 'NSLD Section 5 – Youth Conference Tally Sheet',
         short_name: 'NSLD Tally',

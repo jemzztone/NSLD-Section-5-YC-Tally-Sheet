@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router';
-import { ClipboardCheck, Trophy, Shield, UserCheck, LogOut } from 'lucide-react';
+import { Trophy, Shield, UserCheck, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function Layout({ children, narrow = false }) {
@@ -16,8 +16,8 @@ export function Layout({ children, narrow = false }) {
       <header className="topbar no-print">
         <div className="container topbar-inner">
           <Link to="/" className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              <ClipboardCheck size={18} />
+            <span className="brand-mark">
+              <img src="/logo.svg" alt="NSLD Section 5 Logo" className="brand-logo" />
             </span>
             <span>
               NSLD Section 5
