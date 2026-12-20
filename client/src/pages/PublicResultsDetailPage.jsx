@@ -3,10 +3,13 @@ import { useParams, Link } from 'react-router';
 import { ArrowLeft, Printer, Trophy } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { Alert } from '../components/Alert.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api.js';
 
 export function PublicResultsDetailPage() {
   const { id } = useParams();
+  const { session } = useAuth();
+  const isAdmin = session.role === 'admin';
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -25,7 +28,7 @@ export function PublicResultsDetailPage() {
           <Link to="/results" className="btn btn-ghost btn-sm">
             <ArrowLeft size={15} /> All Published Results
           </Link>
-          {data && (
+          {isAdmin && data && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
               <Printer size={15} /> Print Report
             </button>

@@ -666,6 +666,7 @@ tr:last-child td { border-bottom: none; }
 
 /* Print (clean light mode for paper score sheets & reports) */
 @media print {
+  .app-shell[data-can-print="false"] { display: none !important; }
   html, body {
     background: #ffffff !important;
     background-image: none !important;

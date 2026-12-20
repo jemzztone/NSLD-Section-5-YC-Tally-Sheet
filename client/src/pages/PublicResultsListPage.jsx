@@ -3,9 +3,10 @@ import { Link } from 'react-router';
 import { Trophy, ArrowLeft, ArrowRight, Flag, Building2, Printer, ListChecks } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { Alert } from '../components/Alert.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../api.js';
 
-function GeneralTallyTable({ title, subtitle, entityLabel, data }) {
+function GeneralTallyTable({ title, subtitle, entityLabel, data, canPrint }) {
   if (!data || data.standings.length === 0) {
     return (
       <div className="card empty-state">
@@ -26,9 +27,11 @@ function GeneralTallyTable({ title, subtitle, entityLabel, data }) {
           <h2 style={{ marginTop: 2, marginBottom: 2 }}>{title}</h2>
           <p className="subtle" style={{ margin: 0 }}>{subtitle}</p>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm no-print" onClick={() => window.print()}>
-          <Printer size={14} /> Print Tally Sheet
-        </button>
+        {canPrint && (
+          <button type="button" className="btn btn-secondary btn-sm no-print" onClick={() => window.print()}>
+            <Printer size={14} /> Print Tally Sheet
+          </button>
+        )}
       </div>
 
       <div className="table-wrap">
@@ -85,6 +88,8 @@ function GeneralTallyTable({ title, subtitle, entityLabel, data }) {
 }
 
 export function PublicResultsListPage() {
+  const { session } = useAuth();
+  const isAdmin = session.role === 'admin';
   const [tab, setTab] = useState('team'); // team | church | events
   const [tally, setTally] = useState(null);
   const [items, setItems] = useState([]);
@@ -167,6 +172,7 @@ export function PublicResultsListPage() {
                 subtitle="Combined points earned by each Team across all published Team Events."
                 entityLabel="Team"
                 data={tally?.team}
+                canPrint={isAdmin}
               />
             )}
 
@@ -176,6 +182,7 @@ export function PublicResultsListPage() {
                 subtitle="Combined points earned by each Local Church across all published Local Church Competitions."
                 entityLabel="Local Church"
                 data={tally?.church}
+                canPrint={isAdmin}
               />
             )}
 

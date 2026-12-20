@@ -12,7 +12,7 @@ export function Layout({ children, narrow = false }) {
   };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-can-print={session.role === 'admin' ? 'true' : 'false'}>
       <header className="topbar no-print">
         <div className="container topbar-inner">
           <Link to="/" className="brand">
