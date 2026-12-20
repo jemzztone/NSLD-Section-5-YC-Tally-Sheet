@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Trophy, Flag, Building2, Sparkles, Flame, ArrowRight } from 'lucide-react';
+import { Trophy, Flag, Building2, Flame, ArrowRight } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { api } from '../api.js';
 
@@ -21,12 +21,6 @@ export function HomePage() {
         {/* Centered Transparent Conference Theme Hero */}
         <section className="theme-hero">
           <div className="theme-hero-inner">
-            <div className="theme-hero-top">
-              <span className="badge badge-open">
-                <Sparkles size={13} /> NSLD Section 5 · Youth Conference
-              </span>
-            </div>
-
             <div className="theme-lockup" aria-label="Maximum Impact — Identity That Leads to Mission">
               <span className="theme-word-maximum">maximum</span>
               <span className="theme-word-impact">impact</span>

@@ -1221,20 +1221,11 @@ tr:last-child td { border-bottom: none; }
 }
 
 .theme-hero-inner {
-  max-width: 820px;
+  max-width: 980px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-}
-
-.theme-hero-top {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-  animation: fadeUp 0.5s ease both;
 }
 
 .theme-lockup {
@@ -1243,20 +1234,20 @@ tr:last-child td { border-bottom: none; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin: 4px 0 22px;
+  margin: 4px 0 26px;
   user-select: none;
 }
 
 .theme-word-maximum {
   font-family: 'Pirata One', Georgia, serif;
-  font-size: clamp(3rem, 9vw, 5.8rem);
+  font-size: clamp(3.8rem, 12vw, 7.8rem);
   line-height: 0.85;
   color: #ffffff;
   transform: rotate(-7deg) translateY(0.18em);
   z-index: 2;
   letter-spacing: 0.02em;
   text-shadow:
-    0 6px 24px rgba(0, 0, 0, 0.7),
+    0 8px 28px rgba(0, 0, 0, 0.72),
     0 2px 0 rgba(15, 23, 42, 0.9);
   animation:
     maxEnter 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both,
@@ -1265,7 +1256,7 @@ tr:last-child td { border-bottom: none; }
 
 .theme-word-impact {
   font-family: 'Anton', Impact, sans-serif;
-  font-size: clamp(4.8rem, 17vw, 11.2rem);
+  font-size: clamp(6rem, 22vw, 15rem);
   line-height: 0.84;
   letter-spacing: -0.02em;
   color: #ff6a00;
@@ -1281,10 +1272,10 @@ tr:last-child td { border-bottom: none; }
 
 .theme-tagline {
   font-family: 'Permanent Marker', 'Fredoka', cursive;
-  font-size: clamp(1rem, 2.9vw, 1.65rem);
+  font-size: clamp(1.15rem, 3.6vw, 2.2rem);
   letter-spacing: 0.08em;
   color: #ffd7ba;
-  margin-top: 12px;
+  margin-top: 16px;
   text-shadow: 0 3px 16px rgba(0, 0, 0, 0.6);
   animation: taglineEnter 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
 }
