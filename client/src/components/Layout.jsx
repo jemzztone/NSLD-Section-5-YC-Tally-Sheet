@@ -17,6 +17,35 @@ export function Layout({ children, narrow = false }) {
 
   return (
     <div className="app-shell" data-can-print={session.role === 'admin' ? 'true' : 'false'}>
+      {/* Playful Youth Conference floating background elements */}
+      <div className="floating-bg no-print" aria-hidden="true">
+        <span className="float-orb orb-1" />
+        <span className="float-orb orb-2" />
+        <span className="float-orb orb-3" />
+        <span className="float-orb orb-4" />
+
+        <svg className="float-shape shape-star-1" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2l2.6 6.2L21 9l-5 4.4 1.5 6.6L12 16.6 6.5 20 8 13.4 3 9l6.4-.8L12 2z" />
+        </svg>
+        <svg className="float-shape shape-sparkle-1" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 1l2.4 8.6L23 12l-8.6 2.4L12 23l-2.4-8.6L1 12l8.6-2.4L12 1z" />
+        </svg>
+        <svg className="float-shape shape-star-2" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2l2.6 6.2L21 9l-5 4.4 1.5 6.6L12 16.6 6.5 20 8 13.4 3 9l6.4-.8L12 2z" />
+        </svg>
+        <svg className="float-shape shape-sparkle-2" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 1l2.4 8.6L23 12l-8.6 2.4L12 23l-2.4-8.6L1 12l8.6-2.4L12 1z" />
+        </svg>
+        <svg className="float-shape shape-bolt" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+        </svg>
+        <span className="float-ring ring-1" />
+        <span className="float-ring ring-2" />
+        <span className="float-dot dot-1" />
+        <span className="float-dot dot-2" />
+        <span className="float-dot dot-3" />
+      </div>
+
       <header className="topbar no-print">
         <div className="container topbar-inner">
           <Link to="/" className="brand">
