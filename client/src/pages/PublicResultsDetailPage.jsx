@@ -47,8 +47,8 @@ export function PublicResultsDetailPage() {
                 <h1 style={{ marginTop: 2 }}>{data.competition.name}</h1>
                 <div className="row subtle">
                   {data.competition.category && <span>{data.competition.category}</span>}
-                  <span>{data.competition.entryType === 'group' ? 'Group' : 'Individual'}</span>
-                  <span>Finalized {new Date(data.finalizedAt).toLocaleString()}</span>
+                  <span>{data.isManual ? 'Manual Points' : (data.competition.entryType === 'group' ? 'Group' : 'Individual')}</span>
+                  <span>{data.isManual ? 'Updated' : 'Finalized'} {new Date(data.finalizedAt).toLocaleString()}</span>
                 </div>
               </div>
               <Trophy size={28} style={{ color: 'var(--success)' }} className="no-print" />
@@ -61,10 +61,16 @@ export function PublicResultsDetailPage() {
                 <thead>
                   <tr>
                     <th style={{ width: 72 }}>Rank</th>
-                    <th>{data.competition.entryType === 'group' ? 'Group / Team' : 'Contestant'}</th>
-                    <th>{data.competition.scope === 'church' ? 'Local Church' : 'Team / Affiliation'}</th>
-                    <th className="num">Final Score</th>
-                    {Object.keys(data.rankPoints || {}).length > 0 && <th className="num">Tally Pts</th>}
+                    <th>
+                      {data.isManual
+                        ? (data.competition.scope === 'church' ? 'Local Church' : 'Team')
+                        : (data.competition.entryType === 'group' ? 'Group / Team' : 'Contestant')}
+                    </th>
+                    {!data.isManual && (
+                      <th>{data.competition.scope === 'church' ? 'Local Church' : 'Team / Affiliation'}</th>
+                    )}
+                    <th className="num">{data.isManual ? 'Points' : 'Final Score'}</th>
+                    {!data.isManual && Object.keys(data.rankPoints || {}).length > 0 && <th className="num">Tally Pts</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -75,11 +81,13 @@ export function PublicResultsDetailPage() {
                         {r.tieBreakApplied && <span className="subtle" style={{ marginLeft: 4 }} title="Tie broken by configured priority criteria">*</span>}
                       </td>
                       <td style={{ fontWeight: 500 }}>{r.name}</td>
-                      <td className="muted">{r.teamName || r.affiliation || '—'}</td>
-                      <td className="num mono" style={{ fontWeight: 600 }}>
-                        {r.displayScore !== null ? r.displayScore.toFixed(data.decimalPlaces) : '—'}
+                      {!data.isManual && <td className="muted">{r.teamName || r.affiliation || '—'}</td>}
+                      <td className="num mono" style={{ fontWeight: 600, color: data.isManual ? 'var(--accent)' : undefined }}>
+                        {r.displayScore !== null
+                          ? (data.isManual ? r.displayScore : r.displayScore.toFixed(data.decimalPlaces))
+                          : '—'}
                       </td>
-                      {Object.keys(data.rankPoints || {}).length > 0 && (
+                      {!data.isManual && Object.keys(data.rankPoints || {}).length > 0 && (
                         <td className="num mono" style={{ fontWeight: 600, color: 'var(--accent)' }}>
                           {r.earnedPoints !== null && r.earnedPoints !== undefined ? r.earnedPoints : '—'}
                         </td>

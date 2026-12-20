@@ -42,11 +42,7 @@ function GeneralTallyTable({ title, subtitle, entityLabel, data, canPrint }) {
               <th>{entityLabel}</th>
               {data.competitions.map((c) => (
                 <th key={c.id} className="num">
-                  {c.isManual ? (
-                    <span>{c.name}</span>
-                  ) : (
-                    <Link to={`/results/${c.id}`} style={{ color: 'inherit' }}>{c.name}</Link>
-                  )}
+                  <Link to={`/results/${c.id}`} style={{ color: 'inherit' }}>{c.name}</Link>
                 </th>
               ))}
               <th className="num">Total Points</th>
@@ -207,8 +203,8 @@ export function PublicResultsListPage() {
                             </div>
                             <div className="row subtle">
                               {c.category && <span>{c.category}</span>}
-                              <span>{c.entryType === 'group' ? 'Group' : 'Individual'}</span>
-                              <span>Finalized {new Date(c.finalizedAt).toLocaleString()}</span>
+                              <span>{c.isManual ? 'Manual Points' : (c.entryType === 'group' ? 'Group' : 'Individual')}</span>
+                              <span>{c.isManual ? 'Updated' : 'Finalized'} {new Date(c.finalizedAt).toLocaleString()}</span>
                             </div>
                           </Link>
                         ))}
@@ -228,8 +224,8 @@ export function PublicResultsListPage() {
                             </div>
                             <div className="row subtle">
                               {c.category && <span>{c.category}</span>}
-                              <span>{c.entryType === 'group' ? 'Group' : 'Individual'}</span>
-                              <span>Finalized {new Date(c.finalizedAt).toLocaleString()}</span>
+                              <span>{c.isManual ? 'Manual Points' : (c.entryType === 'group' ? 'Group' : 'Individual')}</span>
+                              <span>{c.isManual ? 'Updated' : 'Finalized'} {new Date(c.finalizedAt).toLocaleString()}</span>
                             </div>
                           </Link>
                         ))}
