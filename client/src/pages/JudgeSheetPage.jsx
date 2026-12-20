@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { CheckCircle2, Save, ArrowRight, Send, ClipboardList, Lock } from 'lucide-react';
+import { CheckCircle2, Save, ArrowRight, Send, ClipboardList, Lock, Minus, Plus } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { Alert } from '../components/Alert.jsx';
 import { ConfirmModal } from '../components/ConfirmModal.jsx';
@@ -366,40 +366,87 @@ export function JudgeSheetPage() {
               <div className="stack">
                 {sheet.criteria.map((cr) => {
                   const key = cellKey(current.id, cr.id);
+                  const raw = (values[key] ?? '').trim();
+                  const hasValue = raw !== '' && Number.isFinite(Number(raw));
+                  const numVal = hasValue ? Number(raw) : 0;
+                  const maxNum = Number(cr.maxScore);
+                  const step = maxNum <= 10 ? 0.5 : 1;
+                  const pct = hasValue && maxNum > 0 ? Math.min(100, Math.max(0, (numVal / maxNum) * 100)) : 0;
                   const invalid = isCellInvalid(current.id, cr);
+
+                  const nudge = (delta) => {
+                    if (readOnly) return;
+                    const base = hasValue ? numVal : 0;
+                    const next = Math.min(maxNum, Math.max(0, Math.round((base + delta) * 100) / 100));
+                    onCellChange(current.id, cr, String(next));
+                  };
+
                   return (
                     <div
                       key={cr.id}
-                      className="row-between"
-                      style={{ padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--bg)' }}
+                      className={`score-slider-card${hasValue ? ' scored' : ''}${invalid ? ' invalid' : ''}`}
                     >
-                      <div style={{ flex: 1, minWidth: 160 }}>
-                        <div style={{ fontWeight: 600 }}>
-                          {cr.name}
-                          {cr.weight !== null && <span className="subtle" style={{ fontWeight: 400 }}> ({cr.weight}%)</span>}
+                      <div className="row-between" style={{ gap: 10, marginBottom: 10 }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 16 }}>
+                            {cr.name}
+                            {cr.weight !== null && <span className="subtle" style={{ fontWeight: 500 }}> ({cr.weight}%)</span>}
+                          </div>
+                          {cr.description && <div className="subtle">{cr.description}</div>}
                         </div>
-                        {cr.description && <div className="subtle">{cr.description}</div>}
-                        <div className="subtle">Allowed range: 0 – {cr.maxScore}</div>
+                        <div className={`score-pill mono${hasValue ? ' active' : ''}`}>
+                          <span>{hasValue ? Number(numVal.toFixed(2)) : '—'}</span>
+                          <small>/ {maxNum}</small>
+                        </div>
                       </div>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="any"
-                        min="0"
-                        max={cr.maxScore}
-                        disabled={readOnly}
-                        className={`input input-score${invalid ? ' invalid' : ''}`}
-                        style={{ width: 96, fontSize: 16, fontWeight: 600 }}
-                        aria-label={`${current.name} – ${cr.name} (max ${cr.maxScore})`}
-                        value={values[key] ?? ''}
-                        onChange={(e) => onCellChange(current.id, cr, e.target.value)}
-                      />
+
+                      <div className="score-slider-row">
+                        <button
+                          type="button"
+                          className="score-step-btn"
+                          disabled={readOnly || (hasValue && numVal <= 0)}
+                          onClick={() => nudge(-step)}
+                          aria-label={`Decrease ${cr.name} by ${step}`}
+                        >
+                          <Minus size={18} />
+                        </button>
+
+                        <div className="score-range-wrap">
+                          <input
+                            type="range"
+                            min="0"
+                            max={maxNum}
+                            step={step}
+                            disabled={readOnly}
+                            className={`score-range${hasValue ? ' scored' : ''}`}
+                            style={{ '--slider-pct': `${pct}%` }}
+                            aria-label={`${current.name} – ${cr.name} (0 to ${maxNum})`}
+                            value={hasValue ? Math.min(maxNum, Math.max(0, numVal)) : 0}
+                            onChange={(e) => onCellChange(current.id, cr, e.target.value)}
+                          />
+                          <div className="score-ticks mono">
+                            <span>0</span>
+                            <span>{hasValue ? `${Math.round(pct)}%` : 'Slide to score'}</span>
+                            <span>{maxNum}</span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="score-step-btn"
+                          disabled={readOnly || (hasValue && numVal >= maxNum)}
+                          onClick={() => nudge(step)}
+                          aria-label={`Increase ${cr.name} by ${step}`}
+                        >
+                          <Plus size={18} />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
               </div>
 
-              <div className="row-between subtle" style={{ paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+              <div className="row-between subtle" style={{ paddingTop: 10, borderTop: '1px solid var(--border)', gap: 8 }}>
                 <span className="row" style={{ gap: 5 }}>
                   <Lock size={13} /> Previous &amp; upcoming entries are hidden to prevent bias.
                 </span>
@@ -412,9 +459,9 @@ export function JudgeSheetPage() {
                 </span>
               </div>
 
-              <div className="row-between" style={{ gap: 10 }}>
-                <button type="button" className="btn btn-secondary" onClick={flush} disabled={readOnly || saveState === 'saving'}>
-                  <Save size={15} /> Save Draft
+              <div className="judge-actions">
+                <button type="button" className="btn btn-secondary btn-lg" onClick={flush} disabled={readOnly || saveState === 'saving'}>
+                  <Save size={16} /> Save Draft
                 </button>
                 <button
                   type="button"
@@ -425,11 +472,11 @@ export function JudgeSheetPage() {
                 >
                   {isLast ? (
                     <>
-                      <Send size={16} /> Submit Final {entryLabel}
+                      <Send size={17} /> Submit Final {entryLabel}
                     </>
                   ) : (
                     <>
-                      Submit &amp; Next {entryLabel} <ArrowRight size={16} />
+                      Submit &amp; Next {entryLabel} <ArrowRight size={17} />
                     </>
                   )}
                 </button>
