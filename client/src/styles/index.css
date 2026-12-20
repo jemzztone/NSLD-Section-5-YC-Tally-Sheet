@@ -1418,6 +1418,43 @@ tr:last-child td { border-bottom: none; }
   }
   .print-sheet-logo { width: 44px; height: 44px; }
   .print-signatures { margin-top: 28px; }
+
+  /* Compact leaderboard pills & wide 8–20+ column General Tally tables on Long Landscape */
+  .rank-pill, .lb-total-pill {
+    background: none !important;
+    border: none !important;
+    padding: 0 !important;
+    min-width: 0 !important;
+    color: #0f172a !important;
+    font-size: 11px !important;
+  }
+  .rank-pill svg { display: none !important; }
+  .leaderboard-table .col-rank { width: 38px !important; text-align: center !important; }
+  .leaderboard-table .col-total { width: 56px !important; }
+  .leaderboard-table .col-entity { width: 145px !important; }
+
+  .table-wide table, .table-xwide table {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+  .table-wide th, .table-wide td {
+    padding: 4px 4px !important;
+    font-size: 9.5px !important;
+    line-height: 1.2 !important;
+  }
+  .table-xwide .col-rank { width: 32px !important; }
+  .table-xwide .col-entity { width: 120px !important; }
+  .table-xwide .col-total { width: 48px !important; }
+  .table-xwide th, .table-xwide td {
+    padding: 3.5px 2.5px !important;
+    font-size: 8.5px !important;
+    line-height: 1.15 !important;
+    hyphens: auto;
+  }
+  .table-xwide .rank-pill, .table-xwide .lb-total-pill {
+    font-size: 9px !important;
+  }
+
   .desktop-only { display: block !important; }
   .mobile-only { display: none !important; }
 }

@@ -94,18 +94,20 @@ function GeneralTallyTable({ title, subtitle, entityLabel, data, canPrint }) {
 
         <PodiumFinish standings={data.standings} entityLabel={entityLabel} />
 
-        <div className="table-wrap leaderboard-table">
+        <div
+          className={`table-wrap leaderboard-table${data.competitions.length >= 12 ? ' table-xwide' : data.competitions.length >= 8 ? ' table-wide' : ''}`}
+        >
           <table>
             <thead>
               <tr>
-                <th style={{ width: 88 }}>Rank</th>
-                <th>{entityLabel}</th>
+                <th className="col-rank" style={{ width: 88 }}>Rank</th>
+                <th className="col-entity">{entityLabel}</th>
                 {data.competitions.map((c) => (
-                  <th key={c.id} className="num">
+                  <th key={c.id} className="num col-event">
                     <Link to={`/results/${c.id}`} style={{ color: 'inherit' }}>{c.name}</Link>
                   </th>
                 ))}
-                <th className="num" style={{ width: 130 }}>Total Points</th>
+                <th className="num col-total" style={{ width: 130 }}>Total Points</th>
               </tr>
             </thead>
             <tbody>
