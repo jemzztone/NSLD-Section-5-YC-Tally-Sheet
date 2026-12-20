@@ -199,15 +199,13 @@ button, input, select, textarea {
   animation: fadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Header */
+/* Header (Transparent aesthetic with floating glass nav pill) */
 .topbar {
-  background: rgba(13, 19, 52, 0.80);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
+  background: transparent;
+  border-bottom: none;
+  position: relative;
   z-index: 30;
+  padding-top: 8px;
 }
 
 .topbar-inner {
@@ -267,31 +265,38 @@ button, input, select, textarea {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-wrap: wrap;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(18, 28, 68, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(125, 211, 252, 0.18);
 }
 
 .nav-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 12px;
-  border-radius: var(--radius-sm);
+  padding: 7px 14px;
+  border-radius: 999px;
   color: var(--text-muted);
+  font-family: var(--font-display);
   font-size: 14px;
   font-weight: 500;
   border: 1px solid transparent;
   transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
 }
 .nav-link:hover {
-  background: var(--surface-muted);
+  background: rgba(56, 189, 248, 0.14);
   color: var(--text);
   text-decoration: none;
 }
 .nav-link.active {
-  background: rgba(37, 99, 235, 0.22);
-  border-color: rgba(56, 189, 248, 0.32);
-  color: #e0f2fe;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.35), rgba(56, 189, 248, 0.28));
+  border-color: rgba(125, 211, 252, 0.38);
+  color: #ffffff;
   text-decoration: none;
 }
 
