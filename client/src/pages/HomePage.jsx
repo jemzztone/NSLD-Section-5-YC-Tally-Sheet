@@ -18,15 +18,10 @@ export function HomePage() {
   return (
     <Layout>
       <div className="stack" style={{ gap: 28 }}>
-        {/* Centered Conference Theme Hero */}
-        <section className="card theme-hero">
+        {/* Centered Transparent Conference Theme Hero */}
+        <section className="theme-hero">
           <div className="theme-hero-inner">
             <div className="theme-hero-top">
-              <img
-                src="/logo.svg"
-                alt="NSLD Section 5 Youth Ministry Logo"
-                className="theme-hero-logo"
-              />
               <span className="badge badge-open">
                 <Sparkles size={13} /> NSLD Section 5 · Youth Conference
               </span>
